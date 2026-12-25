@@ -23,14 +23,18 @@ Requires macOS 14 or later (Apple Silicon or Intel).
 
 ## Using it
 
-SpeedX lives in the menu bar (speedometer icon). From there you can:
+Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its window has everything:
 
-- **Show Meter**: show or hide the overlay
-- **Corner**: Top Left, Top Right, Bottom Left, Bottom Right
-- **Size**: Small, Medium, Large, Extra Large
-- **Units**: bits (Mbps) or bytes (MB/s)
-- **Opacity**: slider from 30% to 100%
-- **Launch at Login**
+<p align="center"><img src="docs/window.png" width="460" alt="The SpeedX window"></p>
+
+- **Meter on/off** switch, with a live preview of the meter
+- **Position**: click a corner of the little screen
+- **Size**: S, M, L, XL
+- **Units**: Mbps or MB/s
+- **Opacity**: 30% to 100%
+- **Launch at login** and **Hide from Dock** (menu-bar only)
+
+Closing the window keeps the meter running; click SpeedX again (Dock, Launchpad, Finder) to bring the window back. The speedometer icon in the menu bar has the same settings plus **Open SpeedX…**.
 
 On macOS 26 and later the meter uses Liquid Glass; on macOS 14–15 it uses a frosted blur. The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
 
@@ -48,7 +52,7 @@ On macOS 26 and later the meter uses Liquid Glass; on macOS 14–15 it uses a fr
 build/SpeedX.app/Contents/MacOS/SpeedX --selftest
 ```
 
-Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redraws the app icon from code. `SpeedX --demo` plays made-up traffic, for screenshots.
+Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redraws the app icon from code. `SpeedX --demo` plays made-up traffic, for screenshots; `SpeedX --hidden` starts with only the meter.
 
 ## License
 

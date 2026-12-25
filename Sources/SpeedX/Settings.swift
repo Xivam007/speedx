@@ -37,6 +37,15 @@ enum MeterSize: String, CaseIterable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .small: return "S"
+        case .medium: return "M"
+        case .large: return "L"
+        case .extraLarge: return "XL"
+        }
+    }
+
     var scale: CGFloat {
         switch self {
         case .small: return 0.82
@@ -70,6 +79,12 @@ enum Settings {
     static var opacity: Double {
         get { min(1, max(0.3, defaults.object(forKey: "opacity") as? Double ?? 1)) }
         set { defaults.set(min(1, max(0.3, newValue)), forKey: "opacity") }
+    }
+
+    /// Menu-bar only: no Dock icon or app switcher entry.
+    static var hideFromDock: Bool {
+        get { defaults.bool(forKey: "hideFromDock") }
+        set { defaults.set(newValue, forKey: "hideFromDock") }
     }
 
     static var overlayVisible: Bool {

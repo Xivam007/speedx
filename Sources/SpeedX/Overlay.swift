@@ -49,7 +49,9 @@ extension View {
 
 struct MeterView: View {
     @ObservedObject var model: MeterModel
-    private var s: CGFloat { model.size.scale }
+    /// Fixed scale for previews; nil follows the chosen meter size.
+    var scaleOverride: CGFloat? = nil
+    private var s: CGFloat { scaleOverride ?? model.size.scale }
 
     /// Space around the card so the glass edge and shadow aren't clipped by the window.
     static func outerPadding(_ scale: CGFloat) -> CGFloat { 10 * scale }

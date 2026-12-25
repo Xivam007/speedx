@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -11,10 +10,14 @@ if CommandLine.arguments.contains("--selftest") {
 
 /// `SpeedX --demo` plays made-up traffic (for screenshots); nothing is measured.
 let demoMode = CommandLine.arguments.contains("--demo")
+/// `SpeedX --hidden` starts with only the meter, without opening the window.
+let startHidden = CommandLine.arguments.contains("--hidden")
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = MeterModel()
+    private lazy var state = AppState(meter: model)
     private var panel: OverlayPanel!
+    private var window: MainWindowController!
     private var statusItem: NSStatusItem!
     private var meter = RateMeter()
     private var timer: Timer?
@@ -23,14 +26,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var latencyBusy = false
     private var demoTick = 0.0
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(state.hideFromDock ? .accessory : .regular)
+        NSApp.mainMenu = buildMainMenu()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel = OverlayPanel(model: model)
         placePanel()
-        if Settings.overlayVisible { panel.orderFrontRegardless() }
+        if state.overlayVisible { panel.orderFrontRegardless() }
+
+        state.onLayoutChange = { [weak self] in DispatchQueue.main.async { self?.placePanel() } }
+        state.onOpacityChange = { [weak self] in self?.panel.alphaValue = self?.state.opacity ?? 1 }
+        state.onVisibilityChange = { [weak self] in
+            guard let self else { return }
+            if self.state.overlayVisible { self.panel.orderFrontRegardless() } else { self.panel.orderOut(nil) }
+        }
+        state.onDockChange = { [weak self] in self?.applyDockPolicy() }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "speedometer", accessibilityDescription: "SpeedX")
-        statusItem.menu = buildMenu()
+        let menu = NSMenu()
+        menu.delegate = self   // rebuilt each time it opens, so it always matches the window
+        statusItem.menu = menu
+
+        window = MainWindowController(state: state)
+        if !startHidden && !launchedAsLoginItem() { window.show() }
 
         if demoMode { prefillDemo() } else { _ = meter.sample() }  // first reading only sets the baseline
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
@@ -41,9 +62,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
+    /// Clicking the app (Dock, Finder, Launchpad, Spotlight) while it runs opens the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return true
+    }
+
+    /// Closing the window keeps the meter running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        state.refreshLaunchAtLogin()
+    }
+
+    @objc private func showWindow() { window.show() }
+
+    private func applyDockPolicy() {
+        NSApp.setActivationPolicy(state.hideFromDock ? .accessory : .regular)
+        // Switching policy can push the window behind other apps; bring it back.
+        DispatchQueue.main.async { self.window.show() }
+    }
+
+    private func launchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        return event.eventID == kAEOpenApplication
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
     private func placePanel() {
         panel.fitToContent()
-        panel.place(in: Settings.corner, scale: Settings.size.scale)
+        panel.place(in: state.corner, scale: state.size.scale)
     }
 
     private func tick() {
@@ -90,44 +138,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func screensChanged() { placePanel() }
 
-    // MARK: Menu
+    // MARK: Main menu (top of the screen while SpeedX is in front)
 
-    private func buildMenu() -> NSMenu {
-        let menu = NSMenu()
+    private func buildMainMenu() -> NSMenu {
+        let main = NSMenu()
 
-        let show = NSMenuItem(title: "Show Meter", action: #selector(toggleOverlay(_:)), keyEquivalent: "")
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About SpeedX", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let settings = appMenu.addItem(withTitle: "Settings…", action: #selector(showWindow), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide SpeedX", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let others = appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        others.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit SpeedX", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let windowItem = NSMenuItem(title: "Window", action: nil, keyEquivalent: "")
+        windowItem.submenu = windowMenu
+        main.addItem(windowItem)
+        NSApp.windowsMenu = windowMenu
+
+        return main
+    }
+
+    // MARK: Menu-bar icon menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        state.refreshLaunchAtLogin()
+
+        let open = NSMenuItem(title: "Open SpeedX…", action: #selector(showWindow), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
+        menu.addItem(.separator())
+
+        let show = NSMenuItem(title: "Show Meter", action: #selector(toggleOverlay), keyEquivalent: "")
         show.target = self
-        show.state = Settings.overlayVisible ? .on : .off
+        show.state = state.overlayVisible ? .on : .off
         menu.addItem(show)
         menu.addItem(.separator())
 
-        menu.addItem(submenu("Corner", Corner.allCases.map { ($0.title, $0.rawValue, $0 == Settings.corner) },
+        menu.addItem(submenu("Corner", Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
                              action: #selector(chooseCorner(_:))))
-        menu.addItem(submenu("Size", MeterSize.allCases.map { ($0.title, $0.rawValue, $0 == Settings.size) },
+        menu.addItem(submenu("Size", MeterSize.allCases.map { ($0.title, $0.rawValue, $0 == state.size) },
                              action: #selector(chooseSize(_:))))
-        menu.addItem(submenu("Units", SpeedUnit.allCases.map { ($0.title, $0.rawValue, $0 == Settings.unit) },
+        menu.addItem(submenu("Units", SpeedUnit.allCases.map { ($0.title, $0.rawValue, $0 == state.unit) },
                              action: #selector(chooseUnit(_:))))
 
         let opacity = NSMenuItem()
-        opacity.view = OpacitySliderView(value: Settings.opacity) { [weak self] value in
-            Settings.opacity = value
-            self?.panel.alphaValue = value
+        opacity.view = OpacitySliderView(value: state.opacity) { [weak self] value in
+            self?.state.opacity = value
         }
         menu.addItem(.separator())
         menu.addItem(opacity)
         menu.addItem(.separator())
 
-        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
+        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.state = state.launchAtLogin ? .on : .off
         menu.addItem(login)
 
         menu.addItem(.separator())
-        let about = NSMenuItem(title: "SpeedX \(appVersion) on GitHub", action: #selector(openGitHub), keyEquivalent: "")
-        about.target = self
-        menu.addItem(about)
         menu.addItem(NSMenuItem(title: "Quit SpeedX", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        return menu
     }
 
     private func submenu(_ title: String, _ options: [(String, String, Bool)], action: Selector) -> NSMenuItem {
@@ -144,55 +225,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return parent
     }
 
-    private func refreshMenu() { statusItem.menu = buildMenu() }
-
-    @objc private func toggleOverlay(_ sender: NSMenuItem) {
-        Settings.overlayVisible.toggle()
-        if Settings.overlayVisible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
-        refreshMenu()
-    }
+    @objc private func toggleOverlay() { state.overlayVisible.toggle() }
 
     @objc private func chooseCorner(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let corner = Corner(rawValue: raw) else { return }
-        Settings.corner = corner
-        placePanel()
-        refreshMenu()
+        state.corner = corner
     }
 
     @objc private func chooseSize(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let size = MeterSize(rawValue: raw) else { return }
-        Settings.size = size
-        model.size = size
-        DispatchQueue.main.async { self.placePanel() }  // after SwiftUI has laid out the new size
-        refreshMenu()
+        state.size = size
     }
 
     @objc private func chooseUnit(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let unit = SpeedUnit(rawValue: raw) else { return }
-        Settings.unit = unit
-        model.unit = unit
-        refreshMenu()
+        state.unit = unit
     }
 
-    @objc private func toggleLogin(_ sender: NSMenuItem) {
-        do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change Launch at Login"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-        refreshMenu()
-    }
-
-    @objc private func openGitHub() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/Xivam007/speedx")!)
-    }
+    @objc private func toggleLogin() { state.setLaunchAtLogin(!state.launchAtLogin) }
 }
 
 /// "Opacity" label and slider shown inside the menu.
@@ -233,5 +283,4 @@ final class OpacitySliderView: NSView {
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
 app.run()
