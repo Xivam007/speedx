@@ -1,0 +1,48 @@
+# SpeedX
+
+A free, open-source internet speed meter for macOS. A small see-through meter sits in a corner of your screen and shows, live:
+
+- **↓ Download** speed
+- **↑ Upload** speed
+- **Latency** (ping), colored green / yellow / red
+
+It's native Swift/SwiftUI, has no dependencies and collects no data.
+
+## Download
+
+Get the `.dmg` or `.zip` from the [latest release](https://github.com/Xivam007/speedx/releases/latest) and drag **SpeedX.app** to Applications.
+
+The app isn't notarized, so the first time you open it macOS will block it. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+Requires macOS 14 or later (Apple Silicon or Intel).
+
+## Using it
+
+SpeedX lives in the menu bar (speedometer icon). From there you can:
+
+- **Show Meter**: show or hide the overlay
+- **Corner**: Top Left, Top Right, Bottom Left, Bottom Right
+- **Units**: bits (Mbps) or bytes (MB/s)
+- **Launch at Login**
+
+The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
+
+## How it measures
+
+- **Download / upload** is the Mac's real network traffic right now, read once a second from the kernel's interface counters (Wi-Fi, Ethernet, USB/Thunderbolt adapters). It generates no traffic of its own, so it shows what you're actually using, not your connection's maximum.
+- **Latency** is one ping to `1.1.1.1` every 3 seconds.
+
+## Build from source
+
+```sh
+./build-app.sh            # builds build/SpeedX.app (universal)
+./build-app.sh --install  # also copies it to ~/Applications
+./build-app.sh --release  # also makes .zip and .dmg for a release
+build/SpeedX.app/Contents/MacOS/SpeedX --selftest
+```
+
+Needs Xcode or the Command Line Tools (Swift 5.10+).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
