@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 enum Corner: String, CaseIterable {
     case topLeft, topRight, bottomLeft, bottomRight
@@ -24,6 +25,28 @@ enum SpeedUnit: String, CaseIterable {
     }
 }
 
+enum MeterSize: String, CaseIterable {
+    case small, medium, large, extraLarge
+
+    var title: String {
+        switch self {
+        case .small: return "Small"
+        case .medium: return "Medium"
+        case .large: return "Large"
+        case .extraLarge: return "Extra Large"
+        }
+    }
+
+    var scale: CGFloat {
+        switch self {
+        case .small: return 0.82
+        case .medium: return 1.0
+        case .large: return 1.25
+        case .extraLarge: return 1.55
+        }
+    }
+}
+
 /// Saved preferences (UserDefaults).
 enum Settings {
     private static let defaults = UserDefaults.standard
@@ -38,6 +61,17 @@ enum Settings {
         set { defaults.set(newValue.rawValue, forKey: "unit") }
     }
 
+    static var size: MeterSize {
+        get { MeterSize(rawValue: defaults.string(forKey: "size") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "size") }
+    }
+
+    /// Whole-meter opacity, 0.3 … 1.0.
+    static var opacity: Double {
+        get { min(1, max(0.3, defaults.object(forKey: "opacity") as? Double ?? 1)) }
+        set { defaults.set(min(1, max(0.3, newValue)), forKey: "opacity") }
+    }
+
     static var overlayVisible: Bool {
         get { defaults.object(forKey: "overlayVisible") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "overlayVisible") }
@@ -47,6 +81,12 @@ enum Settings {
 enum Format {
     /// "12.4 Mbps", "850 Kbps", "1.2 MB/s" … from bytes per second.
     static func speed(_ bytesPerSecond: Double, unit: SpeedUnit) -> String {
+        let p = speedParts(bytesPerSecond, unit: unit)
+        return "\(p.value) \(p.unit)"
+    }
+
+    /// The number and the unit separately, so they can be styled apart.
+    static func speedParts(_ bytesPerSecond: Double, unit: SpeedUnit) -> (value: String, unit: String) {
         let (value, suffixes): (Double, [String]) = unit == .bits
             ? (bytesPerSecond * 8, ["bps", "Kbps", "Mbps", "Gbps"])
             : (bytesPerSecond, ["B/s", "KB/s", "MB/s", "GB/s"])
@@ -57,7 +97,7 @@ enum Format {
             index += 1
         }
         let number = (index == 0 || scaled >= 100) ? String(format: "%.0f", scaled) : String(format: "%.1f", scaled)
-        return "\(number) \(suffixes[index])"
+        return (number, suffixes[index])
     }
 
     static func latency(_ ms: Double?) -> String {

@@ -1,10 +1,15 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="SpeedX icon"></p>
+
 # SpeedX
 
-A free, open-source internet speed meter for macOS. A small see-through meter sits in a corner of your screen and shows, live:
+A free, open-source internet speed meter for macOS. A small Liquid Glass meter sits in a corner of your screen and shows, live:
 
 - **↓ Download** speed
 - **↑ Upload** speed
 - **Latency** (ping), colored green / yellow / red
+- A one-minute graph of download (filled) and upload (line)
+
+<p align="center"><img src="docs/meter.png" width="474" alt="The SpeedX meter"></p>
 
 It's native Swift/SwiftUI, has no dependencies and collects no data.
 
@@ -22,10 +27,12 @@ SpeedX lives in the menu bar (speedometer icon). From there you can:
 
 - **Show Meter**: show or hide the overlay
 - **Corner**: Top Left, Top Right, Bottom Left, Bottom Right
+- **Size**: Small, Medium, Large, Extra Large
 - **Units**: bits (Mbps) or bytes (MB/s)
+- **Opacity**: slider from 30% to 100%
 - **Launch at Login**
 
-The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
+On macOS 26 and later the meter uses Liquid Glass; on macOS 14–15 it uses a frosted blur. The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
 
 ## How it measures
 
@@ -41,7 +48,7 @@ The overlay is click-through: it never blocks what's under it, and it stays visi
 build/SpeedX.app/Contents/MacOS/SpeedX --selftest
 ```
 
-Needs Xcode or the Command Line Tools (Swift 5.10+).
+Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redraws the app icon from code. `SpeedX --demo` plays made-up traffic, for screenshots.
 
 ## License
 
