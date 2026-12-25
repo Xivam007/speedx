@@ -82,17 +82,33 @@ struct MainView: View {
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().fill(Color.white.opacity(0.10)).frame(width: 160).blur(radius: 30).offset(x: -110, y: -40)
             Circle().fill(Palette.up.opacity(0.35)).frame(width: 140).blur(radius: 40).offset(x: 130, y: 50)
-            MeterView(model: meter, scaleOverride: 1)
+            MeterView(model: meter, scaleOverride: previewScale)
                 .opacity(state.opacity)
                 .environment(\.colorScheme, .dark)
         }
-        .frame(height: 150)
+        .frame(height: 210)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12)))
     }
 
+    /// Tile and Dial are drawn a bit smaller so they fit the preview.
+    private var previewScale: CGFloat {
+        switch state.style {
+        case .compact, .full: return 1
+        case .tile, .dial: return 0.9
+        }
+    }
+
     private var meterSettings: some View {
         Section(title: "Meter") {
+            VStack(alignment: .leading, spacing: 6) {
+                RowLabel("Style")
+                Picker("", selection: $state.style) {
+                    ForEach(MeterStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+            }
+            .padding(.bottom, 4)
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     RowLabel("Position")
@@ -100,13 +116,6 @@ struct MainView: View {
                     Text(state.corner.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        RowLabel("Style")
-                        Picker("", selection: $state.style) {
-                            ForEach(MeterStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented).labelsHidden()
-                    }
                     VStack(alignment: .leading, spacing: 6) {
                         RowLabel("Size")
                         Picker("", selection: $state.size) {

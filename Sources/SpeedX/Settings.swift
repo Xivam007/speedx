@@ -26,12 +26,14 @@ enum SpeedUnit: String, CaseIterable {
 }
 
 enum MeterStyle: String, CaseIterable {
-    case compact, full
+    case compact, full, tile, dial
 
     var title: String {
         switch self {
         case .compact: return "Compact"
         case .full: return "Full"
+        case .tile: return "Tile"
+        case .dial: return "Dial"
         }
     }
 }

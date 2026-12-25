@@ -7,9 +7,15 @@ A free, open-source internet speed meter for macOS. A small Liquid Glass meter s
 - **↓ Download** speed
 - **↑ Upload** speed
 - **Latency** (ping), colored green / yellow / red
-- A one-minute graph of download (filled) and upload (line), in the Full style
+- A one-minute graph (in the Full and Tile styles)
 
-<p align="center"><img src="docs/meter.png" width="474" alt="The SpeedX meter"></p>
+Pick the look you like:
+
+| Compact (default) | Tile | Dial |
+|---|---|---|
+| <img src="docs/style-compact.png" width="260" alt="Compact meter"> | <img src="docs/style-tile.png" width="260" alt="Tile meter"> | <img src="docs/style-dial.png" width="260" alt="Dial meter"> |
+
+There's also **Full**: the glass card with labels, big numbers and the graph.
 
 It's native Swift/SwiftUI, has no dependencies and collects no data.
 
@@ -28,7 +34,11 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
 <p align="center"><img src="docs/window.png" width="460" alt="The SpeedX window"></p>
 
 - **Meter on/off** switch, with a live preview of the meter
-- **Style**: **Compact** (default), one slim line `↓ 4.1 KB/s  ↑ 33.8 KB/s  · 17 ms` that stays out of the way, or **Full**, with labels, big numbers and the one-minute graph
+- **Style**:
+  - **Compact** (default): one slim glass line, `↓ 4.1 KB/s  ↑ 33.8 KB/s  · 17 ms`, that stays out of the way
+  - **Full**: glass card with labels, big numbers and the one-minute graph
+  - **Tile**: dark square with a huge download number, a 12-bar level meter, the graph, and upload and latency underneath
+  - **Dial**: round gauge; lime ticks fill up the left for download, purple ticks fill the right for upload (log scale, 1 KB/s to 1 Gbps)
 - **Position**: click a corner of the little screen
 - **Size**: S, M, L, XL
 - **Units**: Mbps or MB/s

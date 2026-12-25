@@ -59,7 +59,12 @@ struct MeterView: View {
 
     var body: some View {
         Group {
-            if model.style == .compact { compactCard } else { fullCard }
+            switch model.style {
+            case .compact: compactCard
+            case .full: fullCard
+            case .tile: TileMeter(model: model, s: s)
+            case .dial: DialMeter(model: model, s: s)
+            }
         }
         .padding(Self.outerPadding(s))
         .fixedSize()

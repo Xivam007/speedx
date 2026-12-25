@@ -16,6 +16,8 @@ enum SelfTest {
         check(Format.speed(1_500_000, unit: .bytes) == "1.5 MB/s", "1.5 MB/s in bytes")
         check(Format.latency(nil) == "— ms", "no latency → — ms")
         check(Format.latency(23.4) == "23 ms", "23.4 → 23 ms")
+        check(Level.fraction(500) == 0 && Level.fraction(125_000_000) == 1, "level meter ends")
+        check(abs(Level.fraction(1_000_000) - 0.589) < 0.005, "1 MB/s fills ~59% of the level meter")
         check(Latency.parse("64 bytes from 1.1.1.1: icmp_seq=0 ttl=57 time=18.204 ms") == 18.204, "parse ping output")
 
         // Counters
