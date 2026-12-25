@@ -36,8 +36,12 @@ enum Palette {
 
 extension View {
     /// Liquid Glass on macOS 26+, frosted material on older systems.
-    @ViewBuilder func glassCard(radius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    func glassCard(radius: CGFloat) -> some View {
+        glass(in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    /// The same glass in any shape (all meter styles share it, so they look equally see-through).
+    @ViewBuilder func glass<S: InsettableShape>(in shape: S) -> some View {
         if #available(macOS 26, *) {
             self.glassEffect(.regular, in: shape)
         } else {

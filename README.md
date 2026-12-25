@@ -37,8 +37,8 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
 - **Style**:
   - **Compact** (default): one slim glass line, `↓ 4.1 KB/s  ↑ 33.8 KB/s  · 17 ms`, that stays out of the way
   - **Full**: glass card with labels, big numbers and the one-minute graph
-  - **Tile**: dark square with a huge download number, a 12-bar level meter, the graph, and upload and latency underneath
-  - **Dial**: round gauge; lime ticks fill up the left for download, purple ticks fill the right for upload (log scale, 1 KB/s to 1 Gbps)
+  - **Tile**: glass square with a huge download number, a 12-bar level meter, the graph, and upload and latency underneath
+  - **Dial**: round glass gauge; lime ticks fill up the left for download, purple ticks fill the right for upload (log scale, 1 KB/s to 1 Gbps)
 - **Position**: click a corner of the little screen
 - **Size**: S, M, L, XL
 - **Units**: Mbps or MB/s

@@ -1,12 +1,12 @@
 import SwiftUI
 
-// The Tile and Dial meter styles: solid dark faces with neon accents.
+// The Tile and Dial meter styles: the same glass as Compact, with neon accents.
 
 enum Neon {
     static let lime = Color(red: 0.66, green: 0.95, blue: 0.20)
-    static let limeDim = Color(red: 0.30, green: 0.33, blue: 0.24)
+    static let limeDim = Color.primary.opacity(0.16)
     static let purple = Color(red: 0.64, green: 0.47, blue: 1.00)
-    static let tickDim = Color.white.opacity(0.14)
+    static let tickDim = Color.primary.opacity(0.18)
 
     static func latency(_ ms: Double?) -> Color {
         guard let ms else { return .gray }
@@ -22,22 +22,6 @@ enum Level {
     static func fraction(_ bytesPerSecond: Double) -> Double {
         guard bytesPerSecond > 1_000 else { return 0 }
         return min(1, log10(bytesPerSecond / 1_000) / log10(125_000))
-    }
-}
-
-/// Dark rounded face with a graphite rim, shared by Tile and Dial.
-struct DarkFace<S: InsettableShape>: View {
-    let shape: S
-    let s: CGFloat
-
-    var body: some View {
-        shape
-            .fill(LinearGradient(colors: [Color(white: 0.12), Color(white: 0.055)], startPoint: .top, endPoint: .bottom))
-            .overlay(shape.inset(by: 1.6 * s).strokeBorder(Color.black.opacity(0.9), lineWidth: 1 * s))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0.07)],
-                                                       startPoint: .top, endPoint: .bottom),
-                                        lineWidth: 1.6 * s))
-            .shadow(color: .black.opacity(0.35), radius: 7 * s, y: 3 * s)
     }
 }
 
@@ -94,11 +78,11 @@ struct TileMeter: View {
                         .tracking(-1.5 * s)
                         .lineLimit(1).minimumScaleFactor(0.45)
                         .contentTransition(.numericText())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .padding(.top, 1 * s)
                     Text(down.unit)
                         .font(.system(size: 14 * s, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(.primary.opacity(0.9))
                         .padding(.top, -4 * s)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,7 +92,7 @@ struct TileMeter: View {
                 .frame(height: 18 * s)
                 .padding(.top, 8 * s)
             Rectangle()
-                .fill(Color.white.opacity(0.16))
+                .fill(Color.primary.opacity(0.16))
                 .frame(height: max(0.5, 0.6 * s))
                 .padding(.horizontal, -6 * s)
                 .padding(.vertical, 8 * s)
@@ -119,14 +103,14 @@ struct TileMeter: View {
                 Text(Format.speed(model.up, unit: model.unit))
                     .font(.system(size: 12.5 * s, weight: .regular).monospacedDigit())
                     .contentTransition(.numericText())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 4 * s)
                 Circle().fill(Neon.latency(model.latency)).frame(width: 6 * s, height: 6 * s)
                     .shadow(color: Neon.latency(model.latency).opacity(0.7), radius: 2.5 * s)
                 Text(Format.latency(model.latency))
                     .font(.system(size: 12.5 * s, weight: .regular).monospacedDigit())
                     .contentTransition(.numericText())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
             }
             .lineLimit(1)
         }
@@ -134,7 +118,7 @@ struct TileMeter: View {
         .padding(.top, 14 * s)
         .padding(.bottom, 13 * s)
         .frame(width: 176 * s, height: 176 * s)
-        .background(DarkFace(shape: RoundedRectangle(cornerRadius: 34 * s, style: .continuous), s: s))
+        .glass(in: RoundedRectangle(cornerRadius: 34 * s, style: .continuous))
     }
 }
 
@@ -172,7 +156,6 @@ struct DialMeter: View {
         let down = Format.speedParts(model.down, unit: model.unit)
         let up = Format.speedParts(model.up, unit: model.unit)
         ZStack {
-            DarkFace(shape: Circle(), s: s)
             DialTicks(down: Level.fraction(model.down), up: Level.fraction(model.up), s: s)
                 .animation(.snappy(duration: 0.4), value: model.down)
             VStack(spacing: 0) {
@@ -185,10 +168,10 @@ struct DialMeter: View {
                     .tracking(-1 * s)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                 Text(down.unit)
                     .font(.system(size: 13 * s, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(.secondary)
                     .padding(.top, -3 * s)
                 HStack(spacing: 7 * s) {
                     HStack(spacing: 3 * s) {
@@ -198,12 +181,12 @@ struct DialMeter: View {
                         Text(up.value)
                             .font(.system(size: 11.5 * s, weight: .medium).monospacedDigit())
                             .contentTransition(.numericText())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                         // The unit is only repeated (small) when it differs from the big number's.
                         if up.unit != down.unit {
                             Text(up.unit)
                                 .font(.system(size: 8.5 * s, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(.secondary)
                         }
                     }
                     HStack(spacing: 4 * s) {
@@ -212,7 +195,7 @@ struct DialMeter: View {
                         Text(Format.latency(model.latency))
                             .font(.system(size: 11.5 * s, weight: .regular).monospacedDigit())
                             .contentTransition(.numericText())
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)
@@ -224,6 +207,7 @@ struct DialMeter: View {
             .frame(width: d * 0.64)
         }
         .frame(width: d, height: d)
+        .glass(in: Circle())
     }
 }
 
