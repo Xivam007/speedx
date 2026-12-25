@@ -189,6 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(submenu("Corner", Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
                              action: #selector(chooseCorner(_:))))
+        menu.addItem(submenu("Style", MeterStyle.allCases.map { ($0.title, $0.rawValue, $0 == state.style) },
+                             action: #selector(chooseStyle(_:))))
         menu.addItem(submenu("Size", MeterSize.allCases.map { ($0.title, $0.rawValue, $0 == state.size) },
                              action: #selector(chooseSize(_:))))
         menu.addItem(submenu("Units", SpeedUnit.allCases.map { ($0.title, $0.rawValue, $0 == state.unit) },
@@ -230,6 +232,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func chooseCorner(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let corner = Corner(rawValue: raw) else { return }
         state.corner = corner
+    }
+
+    @objc private func chooseStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let style = MeterStyle(rawValue: raw) else { return }
+        state.style = style
     }
 
     @objc private func chooseSize(_ sender: NSMenuItem) {

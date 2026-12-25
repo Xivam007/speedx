@@ -9,6 +9,9 @@ final class AppState: ObservableObject {
     @Published var corner = Settings.corner {
         didSet { Settings.corner = corner; onLayoutChange?() }
     }
+    @Published var style = Settings.style {
+        didSet { Settings.style = style; meter.style = style; onLayoutChange?() }
+    }
     @Published var size = Settings.size {
         didSet { Settings.size = size; meter.size = size; onLayoutChange?() }
     }
@@ -35,6 +38,7 @@ final class AppState: ObservableObject {
         self.meter = meter
         meter.size = size
         meter.unit = unit
+        meter.style = style
     }
 
     func setLaunchAtLogin(_ on: Bool) {

@@ -10,6 +10,7 @@ final class MeterModel: ObservableObject {
     @Published var latency: Double?      // milliseconds
     @Published var unit: SpeedUnit = Settings.unit
     @Published var size: MeterSize = Settings.size
+    @Published var style: MeterStyle = Settings.style
     @Published var downHistory: [Double] = Array(repeating: 0, count: historyLength)
     @Published var upHistory: [Double] = Array(repeating: 0, count: historyLength)
 
@@ -57,6 +58,57 @@ struct MeterView: View {
     static func outerPadding(_ scale: CGFloat) -> CGFloat { 10 * scale }
 
     var body: some View {
+        Group {
+            if model.style == .compact { compactCard } else { fullCard }
+        }
+        .padding(Self.outerPadding(s))
+        .fixedSize()
+    }
+
+    // MARK: Compact: one slim line
+
+    private var compactCard: some View {
+        HStack(spacing: 10 * s) {
+            compactReading(symbol: "arrow.down", tint: Palette.down, bytes: model.down)
+            compactReading(symbol: "arrow.up", tint: Palette.up, bytes: model.up)
+            HStack(spacing: 4 * s) {
+                Circle().fill(Palette.latency(model.latency)).frame(width: 5.5 * s, height: 5.5 * s)
+                    .shadow(color: Palette.latency(model.latency).opacity(0.8), radius: 2.5 * s)
+                Text(Format.latency(model.latency))
+                    .font(.system(size: 11.5 * s, weight: .semibold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.primary)
+            }
+            .frame(width: 50 * s, alignment: .leading)
+        }
+        .lineLimit(1)
+        .padding(.leading, 11 * s)
+        .padding(.trailing, 9 * s)
+        .padding(.vertical, 6 * s)
+        .glassCard(radius: 13 * s)
+    }
+
+    private func compactReading(symbol: String, tint: Color, bytes: Double) -> some View {
+        let parts = Format.speedParts(bytes, unit: model.unit)
+        return HStack(alignment: .firstTextBaseline, spacing: 3 * s) {
+            Image(systemName: symbol)
+                .font(.system(size: 9 * s, weight: .black))
+                .foregroundStyle(tint)
+            Text(parts.value)
+                .font(.system(size: 13 * s, weight: .semibold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+                .foregroundStyle(.primary)
+            Text(parts.unit)
+                .font(.system(size: 9 * s, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        // Fixed width so the pill doesn't change size every second.
+        .frame(width: 72 * s, alignment: .leading)
+    }
+
+    // MARK: Full: labels, big numbers and the graph
+
+    private var fullCard: some View {
         VStack(alignment: .leading, spacing: 9 * s) {
             HStack(alignment: .top, spacing: 12 * s) {
                 reading(label: "DOWN", symbol: "arrow.down", tint: Palette.down, bytes: model.down)
@@ -73,8 +125,6 @@ struct MeterView: View {
         .padding(.bottom, 12 * s)
         .frame(width: 232 * s, alignment: .leading)
         .glassCard(radius: 20 * s)
-        .padding(Self.outerPadding(s))
-        .fixedSize()
     }
 
     private func reading(label: String, symbol: String, tint: Color, bytes: Double) -> some View {

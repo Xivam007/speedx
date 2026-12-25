@@ -7,7 +7,7 @@ A free, open-source internet speed meter for macOS. A small Liquid Glass meter s
 - **↓ Download** speed
 - **↑ Upload** speed
 - **Latency** (ping), colored green / yellow / red
-- A one-minute graph of download (filled) and upload (line)
+- A one-minute graph of download (filled) and upload (line), in the Full style
 
 <p align="center"><img src="docs/meter.png" width="474" alt="The SpeedX meter"></p>
 
@@ -28,6 +28,7 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
 <p align="center"><img src="docs/window.png" width="460" alt="The SpeedX window"></p>
 
 - **Meter on/off** switch, with a live preview of the meter
+- **Style**: **Compact** (default), one slim line `↓ 4.1 KB/s  ↑ 33.8 KB/s  · 17 ms` that stays out of the way, or **Full**, with labels, big numbers and the one-minute graph
 - **Position**: click a corner of the little screen
 - **Size**: S, M, L, XL
 - **Units**: Mbps or MB/s

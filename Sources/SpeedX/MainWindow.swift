@@ -101,6 +101,13 @@ struct MainView: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
+                        RowLabel("Style")
+                        Picker("", selection: $state.style) {
+                            ForEach(MeterStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
                         RowLabel("Size")
                         Picker("", selection: $state.size) {
                             ForEach(MeterSize.allCases, id: \.self) { Text($0.shortTitle).tag($0) }

@@ -25,6 +25,17 @@ enum SpeedUnit: String, CaseIterable {
     }
 }
 
+enum MeterStyle: String, CaseIterable {
+    case compact, full
+
+    var title: String {
+        switch self {
+        case .compact: return "Compact"
+        case .full: return "Full"
+        }
+    }
+}
+
 enum MeterSize: String, CaseIterable {
     case small, medium, large, extraLarge
 
@@ -68,6 +79,12 @@ enum Settings {
     static var unit: SpeedUnit {
         get { SpeedUnit(rawValue: defaults.string(forKey: "unit") ?? "") ?? .bits }
         set { defaults.set(newValue.rawValue, forKey: "unit") }
+    }
+
+    /// Compact (one slim line) is the default; Full adds labels and the graph.
+    static var style: MeterStyle {
+        get { MeterStyle(rawValue: defaults.string(forKey: "style") ?? "") ?? .compact }
+        set { defaults.set(newValue.rawValue, forKey: "style") }
     }
 
     static var size: MeterSize {
