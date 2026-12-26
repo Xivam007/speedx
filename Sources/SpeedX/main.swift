@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-Settings.migrateNotchPosition()
 
 // `SpeedX --selftest` checks the counters and latency without showing any UI.
 if CommandLine.arguments.contains("--selftest") {
@@ -14,6 +13,9 @@ if let i = CommandLine.arguments.firstIndex(of: "--speedtest") {
     let name = CommandLine.arguments.dropFirst(i + 1).first ?? "apple"
     SpeedTestCLI.run(TestEngine(rawValue: name) ?? .apple)
 }
+
+// After the command-line modes, so --selftest and --speedtest never change saved settings.
+Settings.migrateNotchPosition()
 
 /// `SpeedX --demo` plays made-up traffic (for screenshots); nothing is measured.
 let demoMode = CommandLine.arguments.contains("--demo")
