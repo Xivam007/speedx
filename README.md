@@ -9,6 +9,8 @@ A free, open-source internet speed meter for macOS. A small Liquid Glass meter s
 - **Latency** (ping), colored green / yellow / red
 - A one-minute graph (in the Full and Tile styles)
 
+And when you want to know what your connection can really do, one click runs a **full speed test** (Apple's or M-Lab's).
+
 Pick the look you like:
 
 | Compact (default) | Tile | Dial |
@@ -17,7 +19,7 @@ Pick the look you like:
 
 There's also **Full**: the glass card with labels, big numbers and the graph.
 
-It's native Swift/SwiftUI, has no dependencies and collects no data.
+It's native Swift/SwiftUI, has no dependencies and collects no data. (A speed test you start talks to the server you pick; see below.)
 
 ## Download
 
@@ -45,13 +47,37 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
 - **Opacity**: 30% to 100%
 - **Launch at login** and **Hide from Dock** (menu-bar only)
 
+## Speed test
+
+The **Speed Test** tab (or **Test Internet Speed** in the menu bar) measures your connection on demand:
+
+<p align="center"><img src="docs/speed-test.png" width="460" alt="A finished speed test"></p>
+
+Pick an engine under **Test with**, then click **Start Test**:
+
+- **Apple** runs `networkQuality`, the tool built into macOS, against Apple's servers. It uses several connections at once, so it shows the most your line can carry. About 35 seconds.
+- **M-Lab** runs [NDT7](https://www.measurementlab.net/tests/ndt/ndt7/) against the nearest Measurement Lab server. It uses a single connection, like one download or one video call, so its numbers often come out lower than Apple's. About 25 seconds. **M-Lab publishes every test, including your IP address, as open data** ([their privacy policy](https://www.measurementlab.net/privacy/)).
+
+You get:
+
+| Field | What it means |
+|---|---|
+| **Connection** | Wi-Fi, Ethernet, cellular, and the interface (`en0`…) |
+| **Download / Upload** | The speed the test reached, with the other unit underneath |
+| **Latency** | Response time when the line is quiet |
+| **Under load** | Response time while downloading (↓) and uploading (↑): how video calls and games feel when someone's busy. Good ≤ 100 ms, Fair ≤ 300 ms, Poor above |
+| **Jitter & loss** | From 20 pings to `1.1.1.1`. Good under 10 ms and no loss, Fair under 30 ms and under 2% loss |
+| **Wi-Fi link** | Signal (dBm, Strong ≥ −60, Fair ≥ −70, Weak below), band, channel, link rate, Wi-Fi standard and noise. On Ethernet: the link speed |
+
+While a test runs the corner meter's latency reads **test**, and the menu-bar icon turns into a bolt. If you switch away, you get a notification with the result when it's done. The last 10 results are kept, and the window shows how the latest compares with the one before. On a metered network (a phone hotspot) SpeedX asks first, because a test can use a few hundred megabytes.
+
 Closing the window keeps the meter running; click SpeedX again (Dock, Launchpad, Finder) to bring the window back. The speedometer icon in the menu bar has the same settings plus **Open SpeedX…**.
 
 On macOS 26 and later the meter uses Liquid Glass; on macOS 14–15 it uses a frosted blur. The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
 
 ## How it measures
 
-- **Download / upload** is the Mac's real network traffic right now, read once a second from the kernel's interface counters (Wi-Fi, Ethernet, USB/Thunderbolt adapters). It generates no traffic of its own, so it shows what you're actually using, not your connection's maximum.
+- **Download / upload** is the Mac's real network traffic right now, read once a second from the kernel's interface counters (Wi-Fi, Ethernet, USB/Thunderbolt adapters). The meter generates no traffic of its own, so it shows what you're actually using, not your connection's maximum. Only a speed test you start sends test traffic.
 - **Latency** is one ping to `1.1.1.1` every 3 seconds.
 
 ## Build from source
@@ -64,6 +90,8 @@ build/SpeedX.app/Contents/MacOS/SpeedX --selftest
 ```
 
 Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redraws the app icon from code. `SpeedX --demo` plays made-up traffic, for screenshots; `SpeedX --hidden` starts with only the meter.
+
+Speed test from the terminal: `SpeedX --speedtest apple` (or `mlab`) runs one test and prints the results. `--speed-tab` opens the window on the Speed Test tab, and `--start-test apple|mlab` opens it and starts a test right away (without the metered-network question, since you asked for it).
 
 ## License
 

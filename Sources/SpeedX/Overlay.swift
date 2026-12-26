@@ -13,6 +13,12 @@ final class MeterModel: ObservableObject {
     @Published var style: MeterStyle = Settings.style
     @Published var downHistory: [Double] = Array(repeating: 0, count: historyLength)
     @Published var upHistory: [Double] = Array(repeating: 0, count: historyLength)
+    /// A speed test is running: the latency slot says "test" (the traffic shown is the test's).
+    @Published var testing = false
+
+    var latencyText: String { testing ? "test" : Format.latency(latency) }
+    var latencyTint: Color { testing ? Palette.testing : Palette.latency(latency) }
+    var neonLatencyTint: Color { testing ? Palette.testing : Neon.latency(latency) }
 
     func push(down: Double, up: Double) {
         self.down = down
@@ -25,6 +31,7 @@ final class MeterModel: ObservableObject {
 enum Palette {
     static let down = Color(red: 0.20, green: 0.84, blue: 0.62)   // mint
     static let up = Color(red: 0.42, green: 0.58, blue: 1.00)     // periwinkle
+    static let testing = Color(red: 0.95, green: 0.62, blue: 1.00) // orchid, only during a speed test
 
     static func latency(_ ms: Double?) -> Color {
         guard let ms else { return .gray }
@@ -81,9 +88,9 @@ struct MeterView: View {
             compactReading(symbol: "arrow.down", tint: Palette.down, bytes: model.down)
             compactReading(symbol: "arrow.up", tint: Palette.up, bytes: model.up)
             HStack(spacing: 4 * s) {
-                Circle().fill(Palette.latency(model.latency)).frame(width: 5.5 * s, height: 5.5 * s)
-                    .shadow(color: Palette.latency(model.latency).opacity(0.8), radius: 2.5 * s)
-                Text(Format.latency(model.latency))
+                Circle().fill(model.latencyTint).frame(width: 5.5 * s, height: 5.5 * s)
+                    .shadow(color: model.latencyTint.opacity(0.8), radius: 2.5 * s)
+                Text(model.latencyText)
                     .font(.system(size: 11.5 * s, weight: .semibold, design: .rounded).monospacedDigit())
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
@@ -159,11 +166,11 @@ struct MeterView: View {
     }
 
     private var latencyPill: some View {
-        let tint = Palette.latency(model.latency)
+        let tint = model.latencyTint
         return HStack(spacing: 4 * s) {
             Circle().fill(tint).frame(width: 6 * s, height: 6 * s)
                 .shadow(color: tint.opacity(0.8), radius: 3 * s)
-            Text(Format.latency(model.latency))
+            Text(model.latencyText)
                 .font(.system(size: 11 * s, weight: .semibold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText())
                 .foregroundStyle(.primary)

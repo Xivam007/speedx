@@ -5,7 +5,8 @@ import SwiftUI
 
 final class MainWindowController: NSWindowController, NSWindowDelegate {
     convenience init(state: AppState) {
-        let host = NSHostingView(rootView: MainView(state: state, meter: state.meter))
+        let host = NSHostingController(rootView: MainView(state: state, meter: state.meter, test: state.test))
+        host.sizingOptions = [.preferredContentSize]
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -17,8 +18,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenNone)
-        window.contentView = host
-        window.setContentSize(host.fittingSize)
+        window.contentViewController = host
         window.center()
         window.setFrameAutosaveName("SpeedXMainWindow")
         self.init(window: window)
@@ -36,13 +36,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 struct MainView: View {
     @ObservedObject var state: AppState
     @ObservedObject var meter: MeterModel
+    @ObservedObject var test: SpeedTestController
 
     var body: some View {
         VStack(spacing: 14) {
             header
-            preview
-            meterSettings
-            generalSettings
+            tabs
+            switch state.tab {
+            case .meter:
+                preview
+                meterSettings
+                generalSettings
+            case .speedTest:
+                SpeedTestView(state: state, test: test)
+            }
             footer
         }
         .padding(.horizontal, 20)
@@ -70,6 +77,16 @@ struct MainView: View {
                     .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var tabs: some View {
+        Picker("", selection: $state.tab) {
+            Label("Meter", systemImage: "speedometer").tag(WindowTab.meter)
+            Label(test.isRunning ? "Speed Test · \(Int((test.progress * 100).rounded()))%" : "Speed Test",
+                  systemImage: "bolt.horizontal.circle").tag(WindowTab.speedTest)
+        }
+        .pickerStyle(.segmented).labelsHidden()
+        .controlSize(.large)
     }
 
     // The real meter, live, on a little wallpaper so the glass has something to show.

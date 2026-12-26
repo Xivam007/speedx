@@ -105,9 +105,9 @@ struct TileMeter: View {
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
                 Spacer(minLength: 4 * s)
-                Circle().fill(Neon.latency(model.latency)).frame(width: 6 * s, height: 6 * s)
-                    .shadow(color: Neon.latency(model.latency).opacity(0.7), radius: 2.5 * s)
-                Text(Format.latency(model.latency))
+                Circle().fill(model.neonLatencyTint).frame(width: 6 * s, height: 6 * s)
+                    .shadow(color: model.neonLatencyTint.opacity(0.7), radius: 2.5 * s)
+                Text(model.latencyText)
                     .font(.system(size: 12.5 * s, weight: .regular).monospacedDigit())
                     .contentTransition(.numericText())
                     .foregroundStyle(.primary)
@@ -190,9 +190,9 @@ struct DialMeter: View {
                         }
                     }
                     HStack(spacing: 4 * s) {
-                        Circle().fill(Neon.latency(model.latency)).frame(width: 5.5 * s, height: 5.5 * s)
-                            .shadow(color: Neon.latency(model.latency).opacity(0.7), radius: 2.5 * s)
-                        Text(Format.latency(model.latency))
+                        Circle().fill(model.neonLatencyTint).frame(width: 5.5 * s, height: 5.5 * s)
+                            .shadow(color: model.neonLatencyTint.opacity(0.7), radius: 2.5 * s)
+                        Text(model.latencyText)
                             .font(.system(size: 11.5 * s, weight: .regular).monospacedDigit())
                             .contentTransition(.numericText())
                             .foregroundStyle(.secondary)

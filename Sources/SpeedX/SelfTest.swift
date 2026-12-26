@@ -20,6 +20,42 @@ enum SelfTest {
         check(abs(Level.fraction(1_000_000) - 0.589) < 0.005, "1 MB/s fills ~59% of the level meter")
         check(Latency.parse("64 bytes from 1.1.1.1: icmp_seq=0 ttl=57 time=18.204 ms") == 18.204, "parse ping output")
 
+        // Speed test: parsing and grading (no network)
+        let pingOut = """
+        64 bytes from 1.1.1.1: icmp_seq=0 ttl=57 time=6.0 ms
+        64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=8.0 ms
+        64 bytes from 1.1.1.1: icmp_seq=3 ttl=57 time=5.0 ms
+        --- 1.1.1.1 ping statistics ---
+        4 packets transmitted, 3 packets received, 25.0% packet loss
+        """
+        let ps = PingStats.parse(pingOut)
+        check(ps.rtts == [6, 8, 5] && ps.loss == 25, "parse ping round trips and packet loss")
+        check(PingStats.jitter(ps.rtts) == 2.5, "jitter = mean change between pings (2.5 ms)")
+        let apple = try? JSONDecoder().decode(AppleReport.self, from: Data("""
+        {"dl_throughput": 103629136, "dl_responsiveness": 1500, "base_rtt": 679.2,
+         "il_h2_req_resp": [6.6, 7.0, 6.5, 30.0, 6.0], "test_endpoint": "x.aaplimg.com"}
+        """.utf8))
+        check(apple?.dl_throughput == 103629136, "read Apple's download throughput")
+        check(apple?.idleLatency == 6.6, "Apple idle latency = median request time, not base_rtt")
+        check(AppleReport.ms(fromRPM: 1500) == 40, "1500 RPM = 40 ms under load")
+        let ndt = NDTMeasurement.parse(#"{"TCPInfo":{"MinRTT":6200,"RTT":41000,"BytesReceived":5000000,"ElapsedTime":2000000},"AppInfo":{"NumBytes":4800000,"ElapsedTime":2000000}}"#)
+        check(ndt?.TCPInfo?.MinRTT == 6200 && ndt?.AppInfo?.NumBytes == 4800000, "parse an M-Lab NDT7 measurement")
+        check(Grading.loaded(80) == .good && Grading.loaded(200) == .fair && Grading.loaded(400) == .poor, "grade latency under load")
+        check(Grading.stability(jitter: 3, loss: 0) == .good && Grading.stability(jitter: 3, loss: 1) == .fair
+              && Grading.stability(jitter: 40, loss: 0) == .poor, "grade jitter and loss")
+        check(LinkProbe.standard(6, band: "6 GHz") == "Wi-Fi 6E" && LinkProbe.standard(5, band: "5 GHz") == "Wi-Fi 5", "name the Wi-Fi standard")
+        check(median([3, 1, 2]) == 2 && median([4, 1, 3, 2]) == 2.5 && median([]) == nil, "median")
+        let sample = SpeedTestResult(date: Date(timeIntervalSince1970: 0), engine: .mlab, server: "s",
+                                     link: LinkInfo(kind: .wifi, interface: "en0", wifi: nil, linkSpeedMbps: nil, expensive: false),
+                                     download: 1, upload: 2, idleLatency: 3, loadedDown: 4, loadedUp: 5, jitter: 6, loss: 0)
+        let back = try? JSONDecoder().decode(SpeedTestResult.self, from: JSONEncoder().encode(sample))
+        check(back == sample && sample.loadedWorst == 5, "save and load a test result")
+        let link = Self.awaitSync { await LinkProbe.current() }
+        check(link.kind != .offline, "detect the connection type")
+        print("     \(link.kind.title) on \(link.interface)" + (link.wifi.map { " · \($0.rssi) dBm · \($0.band) · \($0.standard)" } ?? "")
+              + (link.linkSpeedMbps.map { " · \(Int($0)) Mbps link" } ?? ""))
+        check(FileManager.default.isExecutableFile(atPath: SpeedTestRunner.networkQuality), "Apple's networkQuality is present")
+
         // Counters
         let counters = InterfaceCounters.read()
         check(counters != nil, "read interface counters")
@@ -44,4 +80,15 @@ enum SelfTest {
         print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
         return failures == 0 ? 0 : 1
     }
+
+    /// Runs an async call to completion from the synchronous self-test.
+    static func awaitSync<T>(_ work: @escaping () async -> T) -> T {
+        let sem = DispatchSemaphore(value: 0)
+        let box = SyncBox<T>()
+        Task.detached { box.value = await work(); sem.signal() }
+        sem.wait()
+        return box.value!
+    }
 }
+
+private final class SyncBox<T>: @unchecked Sendable { var value: T? }

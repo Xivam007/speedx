@@ -110,6 +110,21 @@ enum Settings {
         get { defaults.object(forKey: "overlayVisible") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "overlayVisible") }
     }
+
+    /// The engine picked last time for the speed test.
+    static var testEngine: TestEngine {
+        get { TestEngine(rawValue: defaults.string(forKey: "testEngine") ?? "") ?? .apple }
+        set { defaults.set(newValue.rawValue, forKey: "testEngine") }
+    }
+
+    /// Past speed-test results, newest first (at most 10).
+    static var testHistory: [SpeedTestResult] {
+        get {
+            guard let data = defaults.data(forKey: "testHistory") else { return [] }
+            return (try? JSONDecoder().decode([SpeedTestResult].self, from: data)) ?? []
+        }
+        set { defaults.set(try? JSONEncoder().encode(Array(newValue.prefix(10))), forKey: "testHistory") }
+    }
 }
 
 enum Format {

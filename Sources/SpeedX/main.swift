@@ -8,10 +8,18 @@ if CommandLine.arguments.contains("--selftest") {
     exit(SelfTest.run())
 }
 
+// `SpeedX --speedtest apple|mlab` runs one speed test in the terminal and prints the result.
+if let i = CommandLine.arguments.firstIndex(of: "--speedtest") {
+    let name = CommandLine.arguments.dropFirst(i + 1).first ?? "apple"
+    SpeedTestCLI.run(TestEngine(rawValue: name) ?? .apple)
+}
+
 /// `SpeedX --demo` plays made-up traffic (for screenshots); nothing is measured.
 let demoMode = CommandLine.arguments.contains("--demo")
 /// `SpeedX --hidden` starts with only the meter, without opening the window.
 let startHidden = CommandLine.arguments.contains("--hidden")
+/// `SpeedX --speed-tab` opens the window on the Speed Test tab.
+let startOnSpeedTab = CommandLine.arguments.contains("--speed-tab")
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = MeterModel()
@@ -43,12 +51,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if self.state.overlayVisible { self.panel.orderFrontRegardless() } else { self.panel.orderOut(nil) }
         }
         state.onDockChange = { [weak self] in self?.applyDockPolicy() }
+        if startOnSpeedTab { state.tab = .speedTest }
+        // `--start-test apple|mlab` opens the Speed Test tab and starts a test right away.
+        if let i = CommandLine.arguments.firstIndex(of: "--start-test") {
+            let engine = TestEngine(rawValue: CommandLine.arguments.dropFirst(i + 1).first ?? "") ?? state.test.engine
+            state.tab = .speedTest
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.state.test.start(engine, askIfMetered: false) }
+        }
+
+        // Speed test: the overlay says "test" meanwhile; a notification if the window isn't in front.
+        state.test.onRunningChange = { [weak self] running in
+            withAnimation(.snappy) { self?.model.testing = running }
+            self?.statusItem.button?.image = NSImage(systemSymbolName: running ? "bolt.horizontal.circle.fill" : "speedometer",
+                                                     accessibilityDescription: "SpeedX")
+        }
+        state.test.onFinish = { [weak self] result in
+            guard let self else { return }
+            let inFront = NSApp.isActive && (self.window.window?.isVisible ?? false) && self.state.tab == .speedTest
+            if !inFront { self.state.test.notify(result, unit: self.state.unit) }
+        }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = NSImage(systemSymbolName: "speedometer", accessibilityDescription: "SpeedX")
         let menu = NSMenu()
         menu.delegate = self   // rebuilt each time it opens, so it always matches the window
         statusItem.menu = menu
+        // For screenshots of the menu: SPEEDX_OPEN_MENU=1 opens it a moment after launch.
+        if ProcessInfo.processInfo.environment["SPEEDX_OPEN_MENU"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.statusItem.button?.performClick(nil) }
+        }
 
         window = MainWindowController(state: state)
         if !startHidden && !launchedAsLoginItem() { window.show() }
@@ -180,6 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         open.target = self
         menu.addItem(open)
         menu.addItem(.separator())
+        addSpeedTestItems(to: menu)
+        menu.addItem(.separator())
 
         let show = NSMenuItem(title: "Show Meter", action: #selector(toggleOverlay), keyEquivalent: "")
         show.target = self
@@ -226,6 +259,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         parent.submenu = sub
         return parent
     }
+
+    // MARK: Speed test in the menu
+
+    private func addSpeedTestItems(to menu: NSMenu) {
+        let test = state.test
+        if test.isRunning {
+            let speed = (test.phase == .download || test.phase == .upload) ? " · " + Format.speed(test.liveSpeed, unit: state.unit) : ""
+            let status = NSMenuItem(title: "\(test.phase.title)\(speed) (\(Int((test.progress * 100).rounded()))%)", action: #selector(showSpeedTest), keyEquivalent: "")
+            status.target = self
+            status.image = NSImage(systemSymbolName: "bolt.horizontal.circle.fill", accessibilityDescription: nil)
+            menu.addItem(status)
+            let cancel = NSMenuItem(title: "Cancel Speed Test", action: #selector(cancelSpeedTest), keyEquivalent: "")
+            cancel.target = self
+            menu.addItem(cancel)
+        } else {
+            let sub = NSMenu()
+            for engine in TestEngine.allCases {
+                let item = NSMenuItem(title: engine == .apple ? "With Apple" : "With M-Lab (open data)", action: #selector(runSpeedTest(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = engine.rawValue
+                item.state = engine == test.engine ? .on : .off
+                sub.addItem(item)
+            }
+            let parent = NSMenuItem(title: "Test Internet Speed", action: nil, keyEquivalent: "")
+            parent.image = NSImage(systemSymbolName: "bolt.horizontal.circle", accessibilityDescription: nil)
+            parent.submenu = sub
+            menu.addItem(parent)
+        }
+        if let r = test.latest {
+            let last = NSMenuItem(title: "", action: #selector(showSpeedTest), keyEquivalent: "")
+            last.target = self
+            let line = "Last test  ↓ \(Format.speed(r.download, unit: state.unit))   ↑ \(Format.speed(r.upload, unit: state.unit))   \(Format.latency(r.idleLatency))"
+            let when = "\(r.engine.title) · \(SpeedTestView.when(r.date)) · \(r.link.kind == .ethernet ? "Ethernet" : r.link.kind.title)"
+            let text = NSMutableAttributedString(string: line + "\n", attributes: [.font: NSFont.menuFont(ofSize: 0)])
+            text.append(NSAttributedString(string: when, attributes: [.font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
+                                                                      .foregroundColor: NSColor.secondaryLabelColor]))
+            last.attributedTitle = text
+            menu.addItem(last)
+        }
+    }
+
+    @objc private func runSpeedTest(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let engine = TestEngine(rawValue: raw) else { return }
+        showSpeedTest()
+        state.test.start(engine)
+    }
+
+    @objc private func showSpeedTest() {
+        state.tab = .speedTest
+        window.show()
+    }
+
+    @objc private func cancelSpeedTest() { state.test.cancel() }
 
     @objc private func toggleOverlay() { state.overlayVisible.toggle() }
 

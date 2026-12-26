@@ -3,8 +3,12 @@ import ServiceManagement
 
 /// Every user setting in one place, shared by the window and the menu-bar menu.
 /// Changing a value saves it and tells the app to apply it.
+enum WindowTab: String, CaseIterable { case meter, speedTest }
+
 final class AppState: ObservableObject {
     let meter: MeterModel
+    let test = SpeedTestController()
+    @Published var tab: WindowTab = .meter
 
     @Published var corner = Settings.corner {
         didSet { Settings.corner = corner; onLayoutChange?() }
