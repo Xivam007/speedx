@@ -35,7 +35,6 @@ struct NotchGeometry: Equatable {
 final class IslandState: ObservableObject {
     @Published var hovering = false
     @Published var banner: SpeedTestResult?     // a test that just finished, shown for a few seconds
-    @Published var link: LinkInfo?
     var open: Bool { hovering || banner != nil }
 }
 
@@ -54,13 +53,36 @@ struct IslandLayout {
     var gap: CGFloat { geometry.hasNotch ? geometry.notchWidth : 10 }
     var shoulder: CGFloat { geometry.hasNotch ? 6 : 0 }
     var closedWidth: CGFloat { gap + 2 * earWidth + 2 * shoulder }
-    var openWidth: CGFloat { max(closedWidth + 36, 404) }
-    var openHeight: CGFloat { geometry.height + 124 }
+    /// The round dropdown that hangs from the notch on hover.
+    static let dial: CGFloat = 150
+    static let neck: CGFloat = 8
+    var openWidth: CGFloat { max(closedWidth, Self.dial) }
+    var openHeight: CGFloat { geometry.height + Self.neck + Self.dial + 2 }
     /// The window is always big enough for the open island plus its shadow.
     var windowSize: CGSize { CGSize(width: openWidth + 60, height: openHeight + 40) }
 }
 
 // MARK: - Shape
+
+/// The short black neck between the ears and the dial, flaring into both so they read as one shape.
+struct NeckShape: Shape {
+    var flare: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height, f = min(flare, w / 4, h / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: 0))
+        p.addQuadCurve(to: CGPoint(x: f, y: f), control: CGPoint(x: f, y: 0))
+        p.addLine(to: CGPoint(x: f, y: h - f))
+        p.addQuadCurve(to: CGPoint(x: 0, y: h), control: CGPoint(x: f, y: h))
+        p.addLine(to: CGPoint(x: w, y: h))
+        p.addQuadCurve(to: CGPoint(x: w - f, y: h - f), control: CGPoint(x: w - f, y: h))
+        p.addLine(to: CGPoint(x: w - f, y: f))
+        p.addQuadCurve(to: CGPoint(x: w, y: 0), control: CGPoint(x: w - f, y: 0))
+        p.closeSubpath()
+        return p
+    }
+}
 
 /// Flat across the top, concave "shoulders" where it meets the screen edge, rounded bottom corners.
 struct NotchShape: Shape {
@@ -105,27 +127,25 @@ struct NotchIslandView: View {
     private let dim = Color.white.opacity(0.55)
 
     var body: some View {
-        let w = open ? layout.openWidth : layout.closedWidth
-        let h = open ? layout.openHeight : g.height
         VStack(spacing: 0) {
-            ears.frame(height: g.height)
+            ears
+                .frame(width: layout.closedWidth, height: g.height)
+                .background(NotchShape(shoulder: layout.shoulder, bottomRadius: g.hasNotch ? 11 : g.height / 2)
+                    .fill(Color.black))
             if open {
-                panel
-                    .padding(.horizontal, layout.shoulder + 18)
-                    .padding(.top, 10)
-                    .padding(.bottom, 16)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .transition(.opacity.combined(with: .offset(y: -8)))
+                VStack(spacing: 0) {
+                    NeckShape(flare: 9).fill(Color.black)
+                        .frame(width: 40, height: IslandLayout.neck + 3)
+                    dial.padding(.top, -1)
+                }
+                .padding(.top, -1)
+                .transition(.scale(scale: 0.25, anchor: .top).combined(with: .opacity))
             }
         }
-        .frame(width: w, height: h, alignment: .top)
-        .background(NotchShape(shoulder: layout.shoulder, bottomRadius: open ? 24 : (g.hasNotch ? 11 : g.height / 2))
-            .fill(Color.black))
-        .clipShape(NotchShape(shoulder: layout.shoulder, bottomRadius: open ? 24 : (g.hasNotch ? 11 : g.height / 2)))
-        .shadow(color: .black.opacity(open ? 0.5 : 0), radius: 16, y: 8)
+        .frame(width: layout.openWidth, height: layout.openHeight, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: open)
+        .animation(.spring(response: 0.42, dampingFraction: 0.74), value: open)
         .animation(.snappy, value: test.isRunning)
     }
 
@@ -188,192 +208,182 @@ struct NotchIslandView: View {
         }
     }
 
-    // MARK: Panel
+    // MARK: Dial
 
-    @ViewBuilder private var panel: some View {
+    private let ringInset: CGFloat = 8
+    private let ringWidth: CGFloat = 5
+
+    private var dial: some View {
+        ZStack {
+            Circle().fill(Color.black)
+                .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
+            ring.padding(ringInset)
+            Group {
+                if test.isRunning { testingFace }
+                else if let r = island.banner { resultFace(r) }
+                else { idleFace }
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        }
+        .frame(width: IslandLayout.dial, height: IslandLayout.dial)
+        .animation(.snappy, value: island.banner?.id)
+    }
+
+    /// Left half: download, filling upwards. Right half: upload, filling downwards. Log scale, like the Dial style.
+    @ViewBuilder private var ring: some View {
+        let track = Color.white.opacity(0.12)
+        let lo = 0.27, span = 0.46        // leaves small gaps at 12 and 6 o'clock
         if test.isRunning {
-            testingPanel
-        } else if let r = island.banner {
-            resultPanel(r)
+            ZStack {
+                Circle().stroke(track, lineWidth: ringWidth)
+                Circle().trim(from: 0, to: max(0.01, test.progress))
+                    .stroke(LinearGradient(colors: [Palette.down, Palette.testing], startPoint: .top, endPoint: .bottom),
+                            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
         } else {
-            livePanel
+            let done = island.banner != nil
+            let down = done ? 1 : Level.fraction(meter.down)
+            let up = done ? 1 : Level.fraction(meter.up)
+            ZStack {
+                Circle().trim(from: lo, to: lo + span).stroke(track, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                Circle().trim(from: lo, to: lo + span).stroke(track, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .rotationEffect(.degrees(180))
+                Circle().trim(from: lo, to: lo + span * max(0.02, down))
+                    .stroke(Palette.down, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .shadow(color: Palette.down.opacity(0.6), radius: 3)
+                Circle().trim(from: lo, to: lo + span * max(0.02, up))
+                    .stroke(Palette.up, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .shadow(color: Palette.up.opacity(0.6), radius: 3)
+                    .rotationEffect(.degrees(180))
+            }
+            .animation(.snappy(duration: 0.5), value: down)
+            .animation(.snappy(duration: 0.5), value: up)
         }
     }
 
-    private var livePanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                big("arrow.down", Palette.down, meter.down)
-                big("arrow.up", Palette.up, meter.up)
-                Spacer(minLength: 0)
-                latencyPill
+    private var idleFace: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 4) {
+                Circle().fill(meter.latencyTint).frame(width: 5, height: 5)
+                    .shadow(color: meter.latencyTint.opacity(0.9), radius: 2.5)
+                Text(Format.latency(meter.latency))
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
             }
-            Sparkline(down: meter.downHistory, up: meter.upHistory, lineWidth: 1.5)
-                .frame(height: 28)
-            HStack(spacing: 8) {
-                connectionLabel
-                Spacer(minLength: 4)
-                EngineSwitch(engine: $test.engine)
+            HStack(spacing: 6) {
+                column("arrow.down", Palette.down, meter.down)
                 Button { test.start() } label: {
-                    Label("Test", systemImage: "bolt.fill")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .padding(.horizontal, 11).padding(.vertical, 5)
-                        .background(Capsule().fill(Palette.down))
-                        .foregroundStyle(.black)
+                    VStack(spacing: 0) {
+                        Image(systemName: "bolt.fill").font(.system(size: 11, weight: .bold))
+                        Text("Test").font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(.black)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Palette.down))
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .help("Run a speed test with \(test.engine.title)")
-                iconButton("gearshape.fill", help: "Open SpeedX", action: onOpenWindow)
+                column("arrow.up", Palette.up, meter.up)
             }
-        }
-    }
-
-    private var testingPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(test.phase.title)
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Text("\(test.runningEngine.title) · \(Int((test.progress * 100).rounded()))%")
-                    .font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(dim)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule().fill(LinearGradient(colors: [Palette.down, Palette.testing], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(6, geo.size.width * test.progress))
+            Button {
+                withAnimation(.snappy) { test.engine = test.engine == .apple ? .mlab : .apple }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(test.engine.title)
+                    Image(systemName: "arrow.left.arrow.right").font(.system(size: 7.5, weight: .bold))
                 }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(dim)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(Color.white.opacity(0.08)))
+                .contentShape(Capsule())
             }
-            .frame(height: 5)
-            HStack(alignment: .firstTextBaseline) {
-                let upload = test.phase == .upload
-                let parts = Format.speedParts(test.liveSpeed, unit: unit)
-                Image(systemName: upload ? "arrow.up" : "arrow.down")
-                    .font(.system(size: 14, weight: .black)).foregroundStyle(upload ? Palette.up : Palette.down)
-                Text(test.phase == .download || upload ? parts.value : "—")
-                    .font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText())
-                Text(test.phase == .download || upload ? parts.unit : "")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(dim)
-                Spacer()
-                Button("Cancel") { test.cancel() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .padding(.horizontal, 11).padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.14)))
-            }
-            if !test.server.isEmpty {
-                Text("Testing against \(test.server)")
-                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(dim).lineLimit(1)
-            }
+            .buttonStyle(.plain)
+            .help(test.engine == .mlab
+                  ? "Testing with M-Lab, which publishes every test, including your IP address, as open data. Click for Apple."
+                  : "Testing with Apple's networkQuality. Click for M-Lab.")
         }
     }
 
-    private func resultPanel(_ r: SpeedTestResult) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.down)
-                Text("Speed test done").font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Text("\(r.engine.title) · \(r.link.kind.title)")
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(dim)
+    private var testingFace: some View {
+        let upload = test.phase == .upload
+        let moving = test.phase == .download || upload
+        let parts = Format.speedParts(test.liveSpeed, unit: unit)
+        let label: String = {
+            switch test.phase {
+            case .connection: return "Connecting"
+            case .latency: return "Ping"
+            case .download: return "Download"
+            case .upload: return "Upload"
+            default: return ""
             }
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                big("arrow.down", Palette.down, r.download, size: 26)
-                big("arrow.up", Palette.up, r.upload, size: 26)
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: 8) {
-                chip("Latency \(Format.latency(r.idleLatency))", tint: .white)
-                if let worst = r.loadedWorst, let grade = Grading.loaded(worst) {
-                    chip("Under load \(Format.latency(worst)) · \(grade.title)", tint: grade.color)
-                }
-                Spacer(minLength: 0)
-                iconButton("arrow.up.right.square", help: "See the details", action: onOpenWindow)
-            }
-        }
-    }
-
-    // MARK: Pieces
-
-    private func big(_ symbol: String, _ tint: Color, _ bytes: Double, size: CGFloat = 22) -> some View {
-        let parts = Format.speedParts(bytes, unit: unit)
-        return HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: symbol).font(.system(size: size * 0.5, weight: .black)).foregroundStyle(tint)
-            Text(parts.value)
-                .font(.system(size: size, weight: .semibold, design: .rounded).monospacedDigit())
+        }()
+        return VStack(spacing: 2) {
+            Text("\(label) · \(Int((test.progress * 100).rounded()))%")
+                .font(.system(size: 9.5, weight: .semibold).monospacedDigit()).foregroundStyle(dim)
+            Text(moving ? parts.value : "—")
+                .font(.system(size: 26, weight: .semibold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText())
-            Text(parts.unit).font(.system(size: size * 0.45, weight: .semibold, design: .rounded)).foregroundStyle(dim)
-        }
-        .lineLimit(1)
-    }
-
-    private var latencyPill: some View {
-        let tint = meter.latencyTint
-        return HStack(spacing: 5) {
-            Circle().fill(tint).frame(width: 6, height: 6).shadow(color: tint.opacity(0.9), radius: 3)
-            Text(Format.latency(meter.latency))
-                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                .contentTransition(.numericText())
-        }
-        .padding(.horizontal, 9).padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(0.16)))
-    }
-
-    private var connectionLabel: some View {
-        let link = island.link
-        let symbol = link?.kind == .ethernet ? "cable.connector" : link?.kind == .offline ? "wifi.slash" : "wifi"
-        var text = link?.kind.title ?? "Network"
-        if let wifi = link?.wifi { text += " · \(wifi.band)" }
-        if link?.expensive == true { text += " · metered" }
-        return Label(text, systemImage: symbol)
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(dim)
-            .lineLimit(1)
-    }
-
-    private func chip(_ text: String, tint: Color) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-            .foregroundStyle(tint)
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Capsule().fill(Color.white.opacity(0.1)))
-            .lineLimit(1)
-    }
-
-    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.white.opacity(0.12)))
-        }
-        .buttonStyle(.plain)
-        .help(help)
-    }
-}
-
-/// Apple | M-Lab, small enough for the island.
-private struct EngineSwitch: View {
-    @Binding var engine: TestEngine
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TestEngine.allCases, id: \.self) { e in
-                Button { withAnimation(.snappy) { engine = e } } label: {
-                    Text(e.title)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(engine == e ? Color.white.opacity(0.2) : .clear))
-                        .foregroundStyle(engine == e ? Color.white : Color.white.opacity(0.5))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 2) {
+                Image(systemName: upload ? "arrow.up" : "arrow.down").font(.system(size: 8, weight: .black))
+                Text(moving ? parts.unit : test.runningEngine.title).font(.system(size: 9.5, weight: .semibold, design: .rounded))
             }
+            .foregroundStyle(upload ? Palette.up : Palette.down)
+            Button { test.cancel() } label: {
+                Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold))
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Cancel the speed test")
+            .padding(.top, 4)
         }
-        .padding(2)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
-        .help(engine == .mlab ? "M-Lab publishes every test, including your IP address, as open data" : "Apple's networkQuality, built into macOS")
+        .frame(width: 104)
+    }
+
+    private func resultFace(_ r: SpeedTestResult) -> some View {
+        let down = Format.speedParts(r.download, unit: unit)
+        let up = Format.speedParts(r.upload, unit: unit)
+        let grade = r.loadedWorst.flatMap { Grading.loaded($0) }
+        return VStack(spacing: 2) {
+            HStack(spacing: 3) {
+                Image(systemName: "checkmark").font(.system(size: 8, weight: .black)).foregroundStyle(Palette.down)
+                Text(r.engine.title).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(dim)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Image(systemName: "arrow.down").font(.system(size: 9, weight: .black)).foregroundStyle(Palette.down)
+                Text(down.value).font(.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit())
+                Text(down.unit).font(.system(size: 8.5, weight: .semibold, design: .rounded)).foregroundStyle(dim)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Image(systemName: "arrow.up").font(.system(size: 8, weight: .black)).foregroundStyle(Palette.up)
+                Text(up.value).font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                Text(up.unit).font(.system(size: 8.5, weight: .semibold, design: .rounded)).foregroundStyle(dim)
+            }
+            Text(Format.latency(r.idleLatency) + (grade.map { " · \($0.title) busy" } ?? ""))
+                .font(.system(size: 9.5, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(grade?.color ?? .white)
+                .padding(.top, 2)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(width: 108)
+    }
+
+    private func column(_ symbol: String, _ tint: Color, _ bytes: Double) -> some View {
+        let p = Format.speedParts(bytes, unit: unit)
+        return VStack(spacing: 1) {
+            Image(systemName: symbol).font(.system(size: 8.5, weight: .black)).foregroundStyle(tint)
+            Text(p.value)
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+            Text(p.unit).font(.system(size: 8.5, weight: .semibold, design: .rounded)).foregroundStyle(dim)
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(width: 30)
     }
 }
 
@@ -461,6 +471,12 @@ final class NotchController {
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in self?.mouseMoved() }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.mouseMoved(); return e }) { monitors.append(m) }
+        // Right-click on the open dial opens SpeedX (the dial has no settings button of its own).
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] e in
+            guard let self, e.window === self.panel, self.island.open else { return e }
+            self.openWindow()
+            return nil
+        }) { monitors.append(m) }
         panel.acceptsMouseMovedEvents = true
     }
 
@@ -509,27 +525,31 @@ final class NotchController {
 
     // MARK: Hover
 
-    /// The area that counts as "on the island", in screen coordinates.
-    private func hotRect() -> CGRect {
+    /// Whether a point (screen coordinates) is on the island: the ears, and once open, the neck and the dial.
+    private func isInside(_ p: CGPoint) -> Bool {
         let size = layout.windowSize
-        let w = island.hovering ? layout.openWidth : layout.closedWidth
-        let h = island.hovering ? layout.openHeight : layout.geometry.height
-        let x = origin.x + (size.width - w) / 2
-        let rect = CGRect(x: x, y: origin.y + size.height - h, width: w, height: h)
-        // A little slack once open, so the pointer can wander to the edge without closing it.
-        return island.hovering ? rect.insetBy(dx: -8, dy: -10) : rect
+        let top = origin.y + size.height
+        let midX = origin.x + size.width / 2
+        let h = layout.geometry.height
+        let ears = CGRect(x: midX - layout.closedWidth / 2, y: top - h, width: layout.closedWidth, height: h)
+        guard island.hovering else { return ears.contains(p) }
+        if ears.insetBy(dx: -6, dy: -6).contains(p) { return true }
+        let r = IslandLayout.dial / 2
+        let center = CGPoint(x: midX, y: top - h - IslandLayout.neck - r)
+        if hypot(p.x - center.x, p.y - center.y) <= r + 12 { return true }
+        return abs(p.x - midX) <= 28 && p.y <= top - h + 2 && p.y >= center.y + r - 6
     }
 
     private func mouseMoved() {
         guard !pinned else { return }
-        let inside = hotRect().contains(NSEvent.mouseLocation)
+        let inside = isInside(NSEvent.mouseLocation)
         if inside {
             pendingClose?.cancel(); pendingClose = nil
             guard !island.hovering, pendingOpen == nil else { return }
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.pendingOpen = nil
-                if self.hotRect().contains(NSEvent.mouseLocation) { self.setHovering(true) }
+                if self.isInside(NSEvent.mouseLocation) { self.setHovering(true) }
             }
             pendingOpen = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
@@ -539,7 +559,7 @@ final class NotchController {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.pendingClose = nil
-                if !self.hotRect().contains(NSEvent.mouseLocation) { self.setHovering(false) }
+                if !self.isInside(NSEvent.mouseLocation) { self.setHovering(false) }
             }
             pendingClose = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -550,10 +570,6 @@ final class NotchController {
         guard island.hovering != on else { return }
         island.hovering = on
         panel.ignoresMouseEvents = !on
-        if on {
-            Task { @MainActor [weak self] in self?.island.link = await LinkProbe.current() }
-        } else {
-            island.banner = nil     // a result the pointer kept open goes away with it
-        }
+        if !on { island.banner = nil }     // a result the pointer kept open goes away with it
     }
 }

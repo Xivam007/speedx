@@ -21,7 +21,7 @@ There's also **Full**: the glass card with labels, big numbers and the graph.
 
 Or pick the **Notch** style: on a MacBook with a notch, SpeedX can sit around it like a Dynamic Island, download on the left, upload and latency on the right. Hover it to open a small panel with the graph and a **Test** button. A running speed test shows its progress there, and the result slides out when it's done.
 
-<p align="center"><img src="docs/notch.png" width="464" alt="SpeedX in the notch: closed, open on hover, and a finished speed test"></p>
+<p align="center"><img src="docs/notch.png" width="760" alt="SpeedX in the notch: the round dial on hover, and the dial with a finished speed test"></p>
 
 It's native Swift/SwiftUI, has no dependencies and collects no data. (A speed test you start talks to the server you pick; see below.)
 
@@ -81,9 +81,9 @@ While a test runs the corner meter's latency reads **test**, and the menu-bar ic
 Choose **Notch** under Style (in the window, or **Style** in the menu-bar menu). Position is locked while it's on, because the notch is its own place; pick another style to move the meter to a corner again.
 
 - **At rest**, black "ears" either side of the notch: ↓ download on the left, ↑ upload and a latency dot (green / yellow / red) on the right. It's solid black so it blends with the notch; Opacity doesn't apply there, and Size only nudges the text.
-- **Hover** it and it opens: big download and upload numbers, latency, the one-minute graph, your connection, **Apple | M-Lab** and a **Test** button, plus a button to open SpeedX. Move away and it closes. It never takes focus from the app you're using, and clicks go through it when it's closed.
-- **During a speed test** the left ear shows a progress ring and percentage, the right ear the live speed; the open panel has the phase, a progress bar and **Cancel**.
-- **When a test finishes**, the result slides out of the notch for a few seconds (instead of a notification).
+- **Hover** it and a round dial drops out of the notch (150 pt across): its ring fills with download up the left and upload down the right, with the latency on top, both speeds either side and a **Test** button in the middle. The small **Apple ⇆ / M-Lab ⇆** label under it switches the test engine; right-click the dial to open SpeedX. Move away and it closes. It never takes focus from the app you're using, and clicks go through it when it's closed.
+- **During a speed test** the ring becomes a progress ring around the live speed and the phase, with **Cancel** below; the left ear shows a small progress ring and percentage, the right ear the live speed.
+- **When a test finishes**, the dial drops out with the result (download, upload, latency and how it held up under load) for a few seconds, instead of a notification.
 - **No notch?** On other Macs and external displays it becomes a small black pill at the top centre of the screen.
 
 macOS has no Dynamic Island API, so this is a borderless window drawn over the notch. It may cover a menu-bar icon or two right next to the notch.
