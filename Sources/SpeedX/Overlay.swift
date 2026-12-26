@@ -71,7 +71,7 @@ struct MeterView: View {
     var body: some View {
         Group {
             switch model.style {
-            case .compact: compactCard
+            case .compact, .notch: compactCard     // the notch has its own window; this is only a fallback
             case .full: fullCard
             case .tile: TileMeter(model: model, s: s)
             case .dial: DialMeter(model: model, s: s)
@@ -267,7 +267,6 @@ final class OverlayPanel: NSPanel {
         let x: CGFloat
         let y: CGFloat
         switch corner {
-        case .notch: return      // the notch has its own window (NotchController)
         case .topLeft:     x = area.minX + margin; y = area.maxY - size.height - margin
         case .topRight:    x = area.maxX - size.width - margin; y = area.maxY - size.height - margin
         case .bottomLeft:  x = area.minX + margin; y = area.minY + margin

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+Settings.migrateNotchPosition()
 
 // `SpeedX --selftest` checks the counters and latency without showing any UI.
 if CommandLine.arguments.contains("--selftest") {
@@ -78,6 +79,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self   // rebuilt each time it opens, so it always matches the window
         statusItem.menu = menu
+        // SPEEDX_PRINT_MENU=1 prints the menu-bar menu (titles, ticks, enabled) and quits: a check without clicking.
+        if ProcessInfo.processInfo.environment["SPEEDX_PRINT_MENU"] != nil {
+            menuNeedsUpdate(menu)
+            func dump(_ m: NSMenu, _ indent: String) {
+                for item in m.items where !item.isSeparatorItem {
+                    let enabled = item.submenu != nil || item.view != nil || item.action != nil
+                    print(indent + (item.state == .on ? "✓ " : "  ") + (item.view != nil ? "[slider]" : item.title) + (enabled ? "" : "  (disabled)"))
+                    if let sub = item.submenu { dump(sub, indent + "    ") }
+                }
+            }
+            dump(menu, "")
+            exit(0)
+        }
         // For screenshots of the menu: SPEEDX_OPEN_MENU=1 opens it a moment after launch.
         if ProcessInfo.processInfo.environment["SPEEDX_OPEN_MENU"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.statusItem.button?.performClick(nil) }
@@ -136,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The corner meter or the notch island, whichever Position says, if the meter is on.
     private func applyPlacement() {
-        let inNotch = state.corner == .notch
+        let inNotch = state.style == .notch
         if state.overlayVisible && inNotch { notch.show() } else { notch.hide() }
         if state.overlayVisible && !inNotch {
             panel.fitToContent()
@@ -247,8 +261,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(show)
         menu.addItem(.separator())
 
-        menu.addItem(submenu("Position", Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
-                             action: #selector(chooseCorner(_:))))
+        // Position is locked while the Style is Notch.
+        let inNotch = state.style == .notch
+        menu.addItem(submenu(inNotch ? "Position (Notch style)" : "Position",
+                             Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
+                             action: inNotch ? nil : #selector(chooseCorner(_:))))
         menu.addItem(submenu("Style", MeterStyle.allCases.map { ($0.title, $0.rawValue, $0 == state.style) },
                              action: #selector(chooseStyle(_:))))
         menu.addItem(submenu("Size", MeterSize.allCases.map { ($0.title, $0.rawValue, $0 == state.size) },
@@ -273,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit SpeedX", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    private func submenu(_ title: String, _ options: [(String, String, Bool)], action: Selector) -> NSMenuItem {
+    private func submenu(_ title: String, _ options: [(String, String, Bool)], action: Selector?) -> NSMenuItem {
         let sub = NSMenu()
         for (label, raw, selected) in options {
             let item = NSMenuItem(title: label, action: action, keyEquivalent: "")

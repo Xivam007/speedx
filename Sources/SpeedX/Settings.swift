@@ -2,12 +2,10 @@ import Foundation
 import CoreGraphics
 
 enum Corner: String, CaseIterable {
-    case notch, topLeft, topRight, bottomLeft, bottomRight
+    case topLeft, topRight, bottomLeft, bottomRight
 
     var title: String {
         switch self {
-        case .notch: return "Notch"
-
         case .topLeft: return "Top Left"
         case .topRight: return "Top Right"
         case .bottomLeft: return "Bottom Left"
@@ -28,7 +26,7 @@ enum SpeedUnit: String, CaseIterable {
 }
 
 enum MeterStyle: String, CaseIterable {
-    case compact, full, tile, dial
+    case compact, full, tile, dial, notch
 
     var title: String {
         switch self {
@@ -36,6 +34,7 @@ enum MeterStyle: String, CaseIterable {
         case .full: return "Full"
         case .tile: return "Tile"
         case .dial: return "Dial"
+        case .notch: return "Notch"
         }
     }
 }
@@ -74,6 +73,13 @@ enum MeterSize: String, CaseIterable {
 /// Saved preferences (UserDefaults).
 enum Settings {
     private static let defaults = UserDefaults.standard
+
+    /// 0.7.0 had Notch under Position; it's a Style now. Run once at launch.
+    static func migrateNotchPosition() {
+        guard defaults.string(forKey: "corner") == "notch" else { return }
+        defaults.set(MeterStyle.notch.rawValue, forKey: "style")
+        defaults.removeObject(forKey: "corner")
+    }
 
     static var corner: Corner {
         get { Corner(rawValue: defaults.string(forKey: "corner") ?? "") ?? .topRight }

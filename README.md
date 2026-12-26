@@ -19,7 +19,7 @@ Pick the look you like:
 
 There's also **Full**: the glass card with labels, big numbers and the graph.
 
-Or put it **in the notch**: on a MacBook with a notch, SpeedX can sit around it like a Dynamic Island, download on the left, upload and latency on the right. Hover it to open a small panel with the graph and a **Test** button. A running speed test shows its progress there, and the result slides out when it's done.
+Or pick the **Notch** style: on a MacBook with a notch, SpeedX can sit around it like a Dynamic Island, download on the left, upload and latency on the right. Hover it to open a small panel with the graph and a **Test** button. A running speed test shows its progress there, and the result slides out when it's done.
 
 <p align="center"><img src="docs/notch.png" width="464" alt="SpeedX in the notch: closed, open on hover, and a finished speed test"></p>
 
@@ -45,7 +45,8 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
   - **Full**: glass card with labels, big numbers and the one-minute graph
   - **Tile**: glass square with a huge download number, a 12-bar level meter, the graph, and upload and latency underneath
   - **Dial**: round glass gauge; lime ticks fill up the left for download, purple ticks fill the right for upload (log scale, 1 KB/s to 1 Gbps)
-- **Position**: click a corner of the little screen, or the notch at the top
+  - **Notch**: around the MacBook's notch, like a Dynamic Island (see below)
+- **Position**: click a corner of the little screen (locked while the style is Notch)
 - **Size**: S, M, L, XL
 - **Units**: Mbps or MB/s
 - **Opacity**: 30% to 100%
@@ -77,9 +78,9 @@ While a test runs the corner meter's latency reads **test**, and the menu-bar ic
 
 ## In the notch
 
-Choose **Notch** under Position (in the window, or **Position** in the menu-bar menu).
+Choose **Notch** under Style (in the window, or **Style** in the menu-bar menu). Position is locked while it's on, because the notch is its own place; pick another style to move the meter to a corner again.
 
-- **At rest**, black "ears" either side of the notch: ↓ download on the left, ↑ upload and a latency dot (green / yellow / red) on the right. It's solid black so it blends with the notch; Style and Opacity don't apply there, and Size only nudges the text.
+- **At rest**, black "ears" either side of the notch: ↓ download on the left, ↑ upload and a latency dot (green / yellow / red) on the right. It's solid black so it blends with the notch; Opacity doesn't apply there, and Size only nudges the text.
 - **Hover** it and it opens: big download and upload numbers, latency, the one-minute graph, your connection, **Apple | M-Lab** and a **Test** button, plus a button to open SpeedX. Move away and it closes. It never takes focus from the app you're using, and clicks go through it when it's closed.
 - **During a speed test** the left ear shows a progress ring and percentage, the right ear the live speed; the open panel has the phase, a progress bar and **Cancel**.
 - **When a test finishes**, the result slides out of the notch for a few seconds (instead of a notification).
@@ -109,7 +110,7 @@ Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redr
 
 Speed test from the terminal: `SpeedX --speedtest apple` (or `mlab`) runs one test and prints the results. `--speed-tab` opens the window on the Speed Test tab, and `--start-test apple|mlab` opens it and starts a test right away (without the metered-network question, since you asked for it).
 
-For screenshots: `SPEEDX_ISLAND=open` holds the notch island open, `SPEEDX_ISLAND=result` shows the last test in it, `SPEEDX_NO_NOTCH=1` shows the pill that Macs without a notch get, and `SPEEDX_OPEN_MENU=1` opens the menu-bar menu.
+For screenshots: `SPEEDX_ISLAND=open` holds the notch island open, `SPEEDX_ISLAND=result` shows the last test in it, `SPEEDX_NO_NOTCH=1` shows the pill that Macs without a notch get, `SPEEDX_OPEN_MENU=1` opens the menu-bar menu, and `SPEEDX_PRINT_MENU=1` prints it (with ticks and greyed-out items) and quits.
 
 ## License
 

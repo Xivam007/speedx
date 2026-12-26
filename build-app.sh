@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="0.7.0"
+VERSION="0.7.1"
 APP="build/SpeedX.app"
 
 # Universal binary (Apple Silicon + Intel)

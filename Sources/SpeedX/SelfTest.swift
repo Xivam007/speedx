@@ -66,7 +66,8 @@ enum SelfTest {
               && IslandLayout(NotchGeometry(notchWidth: 185, height: 32), size: .small).scale >= 0.9, "meter size only nudges the island")
         let shape = NotchShape(shoulder: 6, bottomRadius: 11).path(in: CGRect(x: 0, y: 0, width: 369, height: 32))
         check(shape.boundingRect.width == 369 && shape.boundingRect.height == 32, "the island shape fills its frame")
-        check(Corner(rawValue: "notch") == .notch && Corner(rawValue: "bottomLeft") == .bottomLeft, "Notch is a position; saved corners still load")
+        check(MeterStyle(rawValue: "notch") == .notch && Corner(rawValue: "notch") == nil && Corner(rawValue: "bottomLeft") == .bottomLeft,
+              "Notch is a style, not a position; saved corners still load")
         if let here = NotchGeometry.current() {
             print("     this screen: " + (here.geometry.hasNotch ? "notch \(Int(here.geometry.notchWidth)) × \(Int(here.geometry.height)) pt" : "no notch, pill \(Int(here.geometry.height)) pt tall"))
         }

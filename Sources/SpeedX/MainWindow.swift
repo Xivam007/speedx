@@ -99,7 +99,7 @@ struct MainView: View {
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().fill(Color.white.opacity(0.10)).frame(width: 160).blur(radius: 30).offset(x: -110, y: -40)
             Circle().fill(Palette.up.opacity(0.35)).frame(width: 140).blur(radius: 40).offset(x: 130, y: 50)
-            if state.corner == .notch {
+            if state.style == .notch {
                 NotchPreview(state: state, meter: meter, test: test)
             } else {
                 MeterView(model: meter, scaleOverride: previewScale)
@@ -115,7 +115,7 @@ struct MainView: View {
     /// Tile and Dial are drawn a bit smaller so they fit the preview.
     private var previewScale: CGFloat {
         switch state.style {
-        case .compact, .full: return 1
+        case .compact, .full, .notch: return 1
         case .tile, .dial: return 0.9
         }
     }
@@ -128,9 +128,8 @@ struct MainView: View {
                     ForEach(MeterStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
-                .disabled(state.corner == .notch)
-                if state.corner == .notch {
-                    Text("In the notch, SpeedX uses its own black one-line layout. Hover it for more and to run a test.")
+                if state.style == .notch {
+                    Text("Sits around the notch in solid black (a pill at the top centre on screens without one). Hover it for more and to run a test.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -140,7 +139,16 @@ struct MainView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     RowLabel("Position")
                     CornerPicker(corner: $state.corner)
-                    Text(state.corner.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                        .disabled(state.style == .notch)
+                        .opacity(state.style == .notch ? 0.4 : 1)
+                    if state.style == .notch {
+                        Label("Locked: the Notch style has its own place", systemImage: "lock.fill")
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(width: 150, alignment: .leading)
+                    } else {
+                        Text(state.corner.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -167,8 +175,8 @@ struct MainView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Slider(value: $state.opacity, in: 0.3...1).controlSize(.small)
-                            .disabled(state.corner == .notch)
-                            .help(state.corner == .notch ? "The notch stays solid black, so it blends with the notch" : "")
+                            .disabled(state.style == .notch)
+                            .help(state.style == .notch ? "The notch stays solid black, so it blends with the notch" : "")
                     }
                 }
             }
@@ -261,41 +269,11 @@ struct CornerPicker: View {
                 .fill(Color.primary.opacity(0.10))
                 .frame(height: 9)
         }
-        .overlay(alignment: .top) { notchSpot }
         .overlay(alignment: .topLeading) { spot(.topLeft) }
         .overlay(alignment: .topTrailing) { spot(.topRight) }
         .overlay(alignment: .bottomLeading) { spot(.bottomLeft) }
         .overlay(alignment: .bottomTrailing) { spot(.bottomRight) }
         .frame(width: 150, height: 96)
-    }
-
-    /// The notch, in the middle of the little menu bar: selected, it grows its two ears.
-    private var notchSpot: some View {
-        let selected = corner == .notch
-        return Button {
-            withAnimation(.snappy) { corner = .notch }
-        } label: {
-            HStack(spacing: 0) {
-                ear(selected, leading: true)
-                UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4, style: .continuous)
-                    .fill(Color.black)
-                    .frame(width: 22, height: 9)
-                ear(selected, leading: false)
-            }
-            .shadow(color: selected ? Palette.down.opacity(0.6) : .clear, radius: 5)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Notch")
-    }
-
-    private func ear(_ selected: Bool, leading: Bool) -> some View {
-        UnevenRoundedRectangle(bottomLeadingRadius: leading ? 4 : 0, bottomTrailingRadius: leading ? 0 : 4, style: .continuous)
-            .fill(selected
-                  ? AnyShapeStyle(LinearGradient(colors: leading ? [Palette.down, Palette.down.opacity(0.8)] : [Palette.up.opacity(0.8), Palette.up],
-                                                 startPoint: .leading, endPoint: .trailing))
-                  : AnyShapeStyle(Color.black.opacity(0.55)))
-            .frame(width: selected ? 13 : 7, height: 9)
     }
 
     private func spot(_ c: Corner) -> some View {
