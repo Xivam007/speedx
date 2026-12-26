@@ -19,6 +19,10 @@ Pick the look you like:
 
 There's also **Full**: the glass card with labels, big numbers and the graph.
 
+Or put it **in the notch**: on a MacBook with a notch, SpeedX can sit around it like a Dynamic Island, download on the left, upload and latency on the right. Hover it to open a small panel with the graph and a **Test** button. A running speed test shows its progress there, and the result slides out when it's done.
+
+<p align="center"><img src="docs/notch.png" width="464" alt="SpeedX in the notch: closed, open on hover, and a finished speed test"></p>
+
 It's native Swift/SwiftUI, has no dependencies and collects no data. (A speed test you start talks to the server you pick; see below.)
 
 ## Download
@@ -41,7 +45,7 @@ Open SpeedX like any app (Applications, Launchpad, Spotlight or the Dock). Its w
   - **Full**: glass card with labels, big numbers and the one-minute graph
   - **Tile**: glass square with a huge download number, a 12-bar level meter, the graph, and upload and latency underneath
   - **Dial**: round glass gauge; lime ticks fill up the left for download, purple ticks fill the right for upload (log scale, 1 KB/s to 1 Gbps)
-- **Position**: click a corner of the little screen
+- **Position**: click a corner of the little screen, or the notch at the top
 - **Size**: S, M, L, XL
 - **Units**: Mbps or MB/s
 - **Opacity**: 30% to 100%
@@ -71,6 +75,18 @@ You get:
 
 While a test runs the corner meter's latency reads **test**, and the menu-bar icon turns into a bolt. If you switch away, you get a notification with the result when it's done. The last 10 results are kept, and the window shows how the latest compares with the one before. On a metered network (a phone hotspot) SpeedX asks first, because a test can use a few hundred megabytes.
 
+## In the notch
+
+Choose **Notch** under Position (in the window, or **Position** in the menu-bar menu).
+
+- **At rest**, black "ears" either side of the notch: ↓ download on the left, ↑ upload and a latency dot (green / yellow / red) on the right. It's solid black so it blends with the notch; Style and Opacity don't apply there, and Size only nudges the text.
+- **Hover** it and it opens: big download and upload numbers, latency, the one-minute graph, your connection, **Apple | M-Lab** and a **Test** button, plus a button to open SpeedX. Move away and it closes. It never takes focus from the app you're using, and clicks go through it when it's closed.
+- **During a speed test** the left ear shows a progress ring and percentage, the right ear the live speed; the open panel has the phase, a progress bar and **Cancel**.
+- **When a test finishes**, the result slides out of the notch for a few seconds (instead of a notification).
+- **No notch?** On other Macs and external displays it becomes a small black pill at the top centre of the screen.
+
+macOS has no Dynamic Island API, so this is a borderless window drawn over the notch. It may cover a menu-bar icon or two right next to the notch.
+
 Closing the window keeps the meter running; click SpeedX again (Dock, Launchpad, Finder) to bring the window back. The speedometer icon in the menu bar has the same settings plus **Open SpeedX…**.
 
 On macOS 26 and later the meter uses Liquid Glass; on macOS 14–15 it uses a frosted blur. The overlay is click-through: it never blocks what's under it, and it stays visible on every desktop and over full-screen apps.
@@ -92,6 +108,8 @@ build/SpeedX.app/Contents/MacOS/SpeedX --selftest
 Needs Xcode or the Command Line Tools (Swift 5.10+). `scripts/make-icns.sh` redraws the app icon from code. `SpeedX --demo` plays made-up traffic, for screenshots; `SpeedX --hidden` starts with only the meter.
 
 Speed test from the terminal: `SpeedX --speedtest apple` (or `mlab`) runs one test and prints the results. `--speed-tab` opens the window on the Speed Test tab, and `--start-test apple|mlab` opens it and starts a test right away (without the metered-network question, since you asked for it).
+
+For screenshots: `SPEEDX_ISLAND=open` holds the notch island open, `SPEEDX_ISLAND=result` shows the last test in it, `SPEEDX_NO_NOTCH=1` shows the pill that Macs without a notch get, and `SPEEDX_OPEN_MENU=1` opens the menu-bar menu.
 
 ## License
 

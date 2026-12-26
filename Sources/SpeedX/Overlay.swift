@@ -267,6 +267,7 @@ final class OverlayPanel: NSPanel {
         let x: CGFloat
         let y: CGFloat
         switch corner {
+        case .notch: return      // the notch has its own window (NotchController)
         case .topLeft:     x = area.minX + margin; y = area.maxY - size.height - margin
         case .topRight:    x = area.maxX - size.width - margin; y = area.maxY - size.height - margin
         case .bottomLeft:  x = area.minX + margin; y = area.minY + margin

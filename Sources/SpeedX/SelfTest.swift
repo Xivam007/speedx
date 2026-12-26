@@ -56,6 +56,21 @@ enum SelfTest {
               + (link.linkSpeedMbps.map { " · \(Int($0)) Mbps link" } ?? ""))
         check(FileManager.default.isExecutableFile(atPath: SpeedTestRunner.networkQuality), "Apple's networkQuality is present")
 
+        // Notch island: sizes and shape (no window)
+        let notched = IslandLayout(NotchGeometry(notchWidth: 185, height: 32), size: .medium)
+        check(notched.closedWidth > 185 + 150 && notched.closedWidth < 185 + 220, "the ears sit either side of a 185 pt notch")
+        check(notched.openWidth >= notched.closedWidth && notched.openHeight > 32 + 100, "the open island is bigger than the closed one")
+        let plain = IslandLayout(NotchGeometry(notchWidth: 0, height: 24), size: .medium)
+        check(!plain.geometry.hasNotch && plain.closedWidth < notched.closedWidth, "screens without a notch get a narrower pill")
+        check(IslandLayout(NotchGeometry(notchWidth: 185, height: 32), size: .extraLarge).scale <= 1.14
+              && IslandLayout(NotchGeometry(notchWidth: 185, height: 32), size: .small).scale >= 0.9, "meter size only nudges the island")
+        let shape = NotchShape(shoulder: 6, bottomRadius: 11).path(in: CGRect(x: 0, y: 0, width: 369, height: 32))
+        check(shape.boundingRect.width == 369 && shape.boundingRect.height == 32, "the island shape fills its frame")
+        check(Corner(rawValue: "notch") == .notch && Corner(rawValue: "bottomLeft") == .bottomLeft, "Notch is a position; saved corners still load")
+        if let here = NotchGeometry.current() {
+            print("     this screen: " + (here.geometry.hasNotch ? "notch \(Int(here.geometry.notchWidth)) × \(Int(here.geometry.height)) pt" : "no notch, pill \(Int(here.geometry.height)) pt tall"))
+        }
+
         // Counters
         let counters = InterfaceCounters.read()
         check(counters != nil, "read interface counters")

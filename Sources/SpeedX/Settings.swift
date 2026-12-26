@@ -2,10 +2,12 @@ import Foundation
 import CoreGraphics
 
 enum Corner: String, CaseIterable {
-    case topLeft, topRight, bottomLeft, bottomRight
+    case notch, topLeft, topRight, bottomLeft, bottomRight
 
     var title: String {
         switch self {
+        case .notch: return "Notch"
+
         case .topLeft: return "Top Left"
         case .topRight: return "Top Right"
         case .bottomLeft: return "Bottom Left"

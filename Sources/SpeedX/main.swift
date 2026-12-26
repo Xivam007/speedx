@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = MeterModel()
     private lazy var state = AppState(meter: model)
     private var panel: OverlayPanel!
+    private lazy var notch = NotchController(state: state, meter: model)
     private var window: MainWindowController!
     private var statusItem: NSStatusItem!
     private var meter = RateMeter()
@@ -41,15 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel = OverlayPanel(model: model)
-        placePanel()
-        if state.overlayVisible { panel.orderFrontRegardless() }
+        notch.onOpenWindow = { [weak self] in self?.showSpeedTestOrWindow() }
+        applyPlacement()
 
-        state.onLayoutChange = { [weak self] in DispatchQueue.main.async { self?.placePanel() } }
+        state.onLayoutChange = { [weak self] in DispatchQueue.main.async { self?.applyPlacement() } }
         state.onOpacityChange = { [weak self] in self?.panel.alphaValue = self?.state.opacity ?? 1 }
-        state.onVisibilityChange = { [weak self] in
-            guard let self else { return }
-            if self.state.overlayVisible { self.panel.orderFrontRegardless() } else { self.panel.orderOut(nil) }
-        }
+        state.onVisibilityChange = { [weak self] in self?.applyPlacement() }
         state.onDockChange = { [weak self] in self?.applyDockPolicy() }
         if startOnSpeedTab { state.tab = .speedTest }
         // `--start-test apple|mlab` opens the Speed Test tab and starts a test right away.
@@ -68,7 +66,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         state.test.onFinish = { [weak self] result in
             guard let self else { return }
             let inFront = NSApp.isActive && (self.window.window?.isVisible ?? false) && self.state.tab == .speedTest
-            if !inFront { self.state.test.notify(result, unit: self.state.unit) }
+            if self.notch.isShown {
+                if !inFront { self.notch.showResult(result) }     // the result slides out of the notch
+            } else if !inFront {
+                self.state.test.notify(result, unit: self.state.unit)
+            }
         }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -79,6 +81,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // For screenshots of the menu: SPEEDX_OPEN_MENU=1 opens it a moment after launch.
         if ProcessInfo.processInfo.environment["SPEEDX_OPEN_MENU"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.statusItem.button?.performClick(nil) }
+        }
+
+        // For screenshots of the notch: SPEEDX_ISLAND=open holds it open, =result shows the last test.
+        switch ProcessInfo.processInfo.environment["SPEEDX_ISLAND"] {
+        case "open"?:
+            notch.pinned = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.notch.setHovering(true) }
+        case "result"?:
+            if let r = state.test.latest {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.notch.island.banner = r }
+            }
+        default: break
         }
 
         window = MainWindowController(state: state)
@@ -120,9 +134,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
-    private func placePanel() {
-        panel.fitToContent()
-        panel.place(in: state.corner, scale: state.size.scale)
+    /// The corner meter or the notch island, whichever Position says, if the meter is on.
+    private func applyPlacement() {
+        let inNotch = state.corner == .notch
+        if state.overlayVisible && inNotch { notch.show() } else { notch.hide() }
+        if state.overlayVisible && !inNotch {
+            panel.fitToContent()
+            panel.place(in: state.corner, scale: state.size.scale)
+            panel.orderFrontRegardless()
+        } else {
+            panel.orderOut(nil)
+        }
+    }
+
+    private func showSpeedTestOrWindow() {
+        if state.test.latest != nil || state.test.isRunning { state.tab = .speedTest }
+        window.show()
     }
 
     private func tick() {
@@ -167,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func screensChanged() { placePanel() }
+    @objc private func screensChanged() { applyPlacement() }
 
     // MARK: Main menu (top of the screen while SpeedX is in front)
 
@@ -220,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(show)
         menu.addItem(.separator())
 
-        menu.addItem(submenu("Corner", Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
+        menu.addItem(submenu("Position", Corner.allCases.map { ($0.title, $0.rawValue, $0 == state.corner) },
                              action: #selector(chooseCorner(_:))))
         menu.addItem(submenu("Style", MeterStyle.allCases.map { ($0.title, $0.rawValue, $0 == state.style) },
                              action: #selector(chooseStyle(_:))))

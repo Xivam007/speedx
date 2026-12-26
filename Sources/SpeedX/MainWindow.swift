@@ -99,9 +99,13 @@ struct MainView: View {
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
             Circle().fill(Color.white.opacity(0.10)).frame(width: 160).blur(radius: 30).offset(x: -110, y: -40)
             Circle().fill(Palette.up.opacity(0.35)).frame(width: 140).blur(radius: 40).offset(x: 130, y: 50)
-            MeterView(model: meter, scaleOverride: previewScale)
-                .opacity(state.opacity)
-                .environment(\.colorScheme, .dark)
+            if state.corner == .notch {
+                NotchPreview(state: state, meter: meter, test: test)
+            } else {
+                MeterView(model: meter, scaleOverride: previewScale)
+                    .opacity(state.opacity)
+                    .environment(\.colorScheme, .dark)
+            }
         }
         .frame(height: 210)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -124,6 +128,12 @@ struct MainView: View {
                     ForEach(MeterStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
+                .disabled(state.corner == .notch)
+                if state.corner == .notch {
+                    Text("In the notch, SpeedX uses its own black one-line layout. Hover it for more and to run a test.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.bottom, 4)
             HStack(alignment: .top, spacing: 16) {
@@ -157,6 +167,8 @@ struct MainView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Slider(value: $state.opacity, in: 0.3...1).controlSize(.small)
+                            .disabled(state.corner == .notch)
+                            .help(state.corner == .notch ? "The notch stays solid black, so it blends with the notch" : "")
                     }
                 }
             }
@@ -249,11 +261,41 @@ struct CornerPicker: View {
                 .fill(Color.primary.opacity(0.10))
                 .frame(height: 9)
         }
+        .overlay(alignment: .top) { notchSpot }
         .overlay(alignment: .topLeading) { spot(.topLeft) }
         .overlay(alignment: .topTrailing) { spot(.topRight) }
         .overlay(alignment: .bottomLeading) { spot(.bottomLeft) }
         .overlay(alignment: .bottomTrailing) { spot(.bottomRight) }
         .frame(width: 150, height: 96)
+    }
+
+    /// The notch, in the middle of the little menu bar: selected, it grows its two ears.
+    private var notchSpot: some View {
+        let selected = corner == .notch
+        return Button {
+            withAnimation(.snappy) { corner = .notch }
+        } label: {
+            HStack(spacing: 0) {
+                ear(selected, leading: true)
+                UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4, style: .continuous)
+                    .fill(Color.black)
+                    .frame(width: 22, height: 9)
+                ear(selected, leading: false)
+            }
+            .shadow(color: selected ? Palette.down.opacity(0.6) : .clear, radius: 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Notch")
+    }
+
+    private func ear(_ selected: Bool, leading: Bool) -> some View {
+        UnevenRoundedRectangle(bottomLeadingRadius: leading ? 4 : 0, bottomTrailingRadius: leading ? 0 : 4, style: .continuous)
+            .fill(selected
+                  ? AnyShapeStyle(LinearGradient(colors: leading ? [Palette.down, Palette.down.opacity(0.8)] : [Palette.up.opacity(0.8), Palette.up],
+                                                 startPoint: .leading, endPoint: .trailing))
+                  : AnyShapeStyle(Color.black.opacity(0.55)))
+            .frame(width: selected ? 13 : 7, height: 9)
     }
 
     private func spot(_ c: Corner) -> some View {
@@ -274,6 +316,25 @@ struct CornerPicker: View {
         .padding(.top, c == .topLeft || c == .topRight ? 14 : 0)
         .padding(.bottom, c == .bottomLeft || c == .bottomRight ? 7 : 0)
         .padding(.horizontal, 7)
+    }
+}
+
+/// The real island on the preview wallpaper, under a pretend menu bar; hover it to open it.
+private struct NotchPreview: View {
+    @ObservedObject var state: AppState
+    @ObservedObject var meter: MeterModel
+    @ObservedObject var test: SpeedTestController
+    @StateObject private var island = IslandState()
+
+    var body: some View {
+        let layout = IslandLayout(.preview, size: .medium)
+        ZStack(alignment: .top) {
+            Rectangle().fill(Color.black.opacity(0.18)).frame(height: NotchGeometry.preview.height)
+                .frame(maxHeight: .infinity, alignment: .top)
+            NotchIslandView(layout: layout, island: island, meter: meter, test: test)
+                .frame(width: layout.openWidth, height: layout.openHeight, alignment: .top)
+                .onHover { inside in island.hovering = inside }
+        }
     }
 }
 
